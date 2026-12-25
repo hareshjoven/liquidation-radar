@@ -26,11 +26,49 @@ class Rules(unittest.TestCase):
             self.assertLessEqual((mine + x) * together - cost, mine * before / (pool + others))
             self.assertEqual(x * tao / held > cost, held < pool)  # the older rule hands out free money while fewer tokens are outside than the pool held
             seen.add(held < pool)
-            if others:
-                rest = (tao - x * together) / others  # with a memory: what those who held for long share
-                self.assertGreaterEqual(rest, tao / held)
-                self.assertLessEqual(mine * rest + x * together - cost, mine * before / others)
         self.assertEqual(seen, {True, False})
+
+    def test_undoing_late_buying_leaves_nothing_to_gain(self):
+        rng, seen = random.Random(9), set()
+        amount = lambda low, high: Fraction(rng.randint(low, high), rng.randint(1, 9))
+        for _ in range(4000):  # one person with some old tokens, several wallets, buying and selling in any order
+            tao, start, long, funds, chain = amount(1, 300), amount(1, 300), amount(1, 300), rng.choice((0, amount(1, 300))), rng.choice((0, amount(1, 99)))
+            worth = lambda tokens: tao * start / tokens
+            pool, mine = start, long * rng.choice((0, 1, Fraction(rng.randint(1, 19), 20)))
+            now = [mine] + [Fraction(0)] * rng.randint(0, 3)
+            least = now[:]
+            for _ in range(rng.randint(1, 6)):
+                k, part = rng.randrange(len(now)), Fraction(rng.randint(1, 19), 20)
+                move = pool * part if rng.random() < 0.55 else -now[k] * rng.choice((part, 1))
+                pool, now[k] = pool - move, now[k] + move
+                least[k] = min(least[k], now[k])
+            late, kept = sum(now) - sum(least), sum(least)
+            held = long - mine + sum(now) + chain
+            if held == late:
+                continue
+            each, back = worth(pool + funds) / held, worth(pool) - worth(pool + late)
+            undone = late * each > back
+            paid, rest = (back, worth(pool + late + funds) / (held - late)) if undone else (late * each, each)
+            got = tao - worth(pool) + paid + kept * rest
+            sold = mine - kept
+            waited = tao - worth(start + sold) + (kept * worth(start + sold + funds) / (long + chain - sold) if kept else 0)
+            (self.assertEqual if undone else self.assertLessEqual)(got, waited)  # never better than buying nothing, and the same if the buying was undone
+            seen.add((undone, funds > 0, len(now) > 1))
+        self.assertEqual(len(seen), 8)
+
+    def test_the_undo_rule_pays_out_what_the_pool_holds(self):
+        rng = np.random.default_rng(6)
+        for _ in range(200):
+            net = network(tao=rng.uniform(10, 1e5, 4), alpha=rng.uniform(1e3, 1e6, 4), held=rng.uniform(1e4, 3e6, 4), basket=rng.uniform(0, 9e3, 4), protocol=np.zeros(4), quote=rng.uniform(0.3, 0.7, 4))
+            recent = rng.uniform(0, 1, 4) * (net.held - net.basket)
+            new, long = payout_rules.undo(net, recent)
+            power = (1 - net.quote) / net.quote
+            back = net.tao * (1 - (net.alpha / (net.alpha + recent)) ** power)
+            undone, each = new * (1 + 1e-9) < long, subnets.payout(payout_rules.older(net))
+            np.testing.assert_allclose((new * recent)[undone], back[undone])
+            np.testing.assert_allclose(new[~undone], each[~undone])
+            left = np.where(undone, (net.tao - back) * ((net.alpha + recent) / (net.alpha + recent + net.basket)) ** power, each * (net.held - net.basket - recent))
+            np.testing.assert_allclose(long * (net.held - net.basket - recent), left)
 
     def test_no_subnet_escapes_both_problems(self):
         rng = np.random.default_rng(4)
@@ -40,7 +78,7 @@ class Rules(unittest.TestCase):
             got = payout_rules.compare(net)["rules"]
             self.assertEqual([got[k]["neither"] + got[k]["both"] for k in ("older", "newer")], [0, 0])
             self.assertEqual((got["newer"]["free"], got["newer"]["race"]), (0, 4))
-            self.assertEqual((got["memory"]["free"], got["memory"]["race"]), (0, got["older"]["race"]))
+            self.assertEqual((got["undo"]["free"], got["undo"]["race"]), (0, got["older"]["race"]))
 
     def test_the_most_a_late_buyer_can_gain(self):
         net = network(held=np.full(4, 40_000.0), fresh_from=10**12)

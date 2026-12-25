@@ -1,4 +1,4 @@
-"""What the chain's two payout rules, and one that remembers late buyers, would mean for every trading subnet. Proof in docs/PAYOUT_RULES.md."""
+"""What the chain's two payout rules, and one that undoes late buying, would mean for every trading subnet. Proof in docs/PAYOUT_RULES.md."""
 import json
 import time
 from dataclasses import replace
@@ -17,13 +17,23 @@ def newer(net: subnets.Network) -> subnets.Network:
     return replace(net, fresh_from=-1)
 
 
-def late(net: subnets.Network) -> np.ndarray:
+def undo(net: subnets.Network, recent: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Our rule: TAO for each alpha bought in the last week, and for each alpha held longer. `recent` is how much was bought.
+
+    Late alpha gets an equal share, or what selling all of it back into the pool would bring if that is less."""
+    net, power = older(net), (1 - net.quote) / net.quote
+    each, back = subnets.payout(net), -net.tao * np.expm1(power * np.log(net.alpha / (net.alpha + recent)))
+    without = replace(net, tao=net.tao - back, alpha=net.alpha + recent, held=net.held - recent)
+    undone = recent * each > back
+    return np.where(undone, np.divide(back, recent, out=np.zeros_like(back), where=recent > 0), each), np.where(undone, subnets.payout(without), each)
+
+
+def late(net: subnets.Network, rule=lambda after, x: subnets.payout(after)) -> np.ndarray:
     """Most TAO that somebody could gain in each subnet by buying just before a removal and being paid out, if nobody else trades."""
-    best, power = np.zeros(net.count), (1 - net.quote) / net.quote
-    for share in np.geomspace(1e-9, 0.999, 3000):
-        x = share * net.alpha
-        best = np.fmax(best, x * subnets.payout(net, -x) - net.tao * ((1 - share) ** -power - 1))
-    return best
+    share = np.geomspace(1e-9, 0.999, 3000)[:, None]
+    x, cost = share * net.alpha, net.tao * np.expm1(-(1 - net.quote) / net.quote * np.log1p(-share))
+    after = replace(net, tao=net.tao + cost, alpha=net.alpha - x, held=net.held + x)
+    return np.nanmax(x * rule(after, x) - cost, axis=0, initial=0)
 
 
 def compare(net: subnets.Network) -> dict:
@@ -31,7 +41,7 @@ def compare(net: subnets.Network) -> dict:
     old, new, out = older(net), newer(net), {}
     stop = {k: np.array([subnets.rush(n, i) for i in on]) for k, n in (("older", old), ("newer", new))}
     gain = {"older": late(old)[on], "newer": late(new)[on]}
-    stop["memory"], gain["memory"] = stop["older"], gain["newer"]
+    stop["undo"], gain["undo"] = stop["older"], late(old, lambda after, x: undo(after, x)[0])[on]
     for k in stop:
         free, race = gain[k] > 1e-6, stop[k] > 0
         out[k] = {"free": int(free.sum()), "race": int(race.sum()), "neither": int((~free & ~race).sum()), "both": int((free & race).sum()),
@@ -47,7 +57,7 @@ def main() -> None:
     r = compare(network(saved))
     print(f"block {r['block']:,}, {time.strftime('%d %B %Y', time.gmtime(saved['time']))}, {r['count']} trading subnets\n")
     print("| Rule | Buying just before pays off | Holders would race to sell | Neither | Furthest a race goes |\n| --- | --- | --- | --- | --- |")
-    for k, name in (("older", "Older: share it among holders"), ("newer", "Newer: count the pool's tokens too"), ("memory", "With a memory")):
+    for k, name in (("older", "Older: share it among holders"), ("newer", "Newer: count the pool's tokens too"), ("undo", "Ours: undo late buying first")):
         v = r["rules"][k]
         print(f"| {name} | {v['free']} | {v['race']} | {v['neither']} | {'never stops' if v['furthest'] == 1 else format(v['furthest'], '.0%') + ' sold'} |")
     print(f"\n{r['young']} subnets under the newer rule: {r['paid']['newer']:,.0f} TAO to holders, {r['paid']['older']:,.0f} under the older one")

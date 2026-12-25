@@ -79,4 +79,4 @@ For 8 subnets, all newer ones, the rush alone would put them first in line withi
 Fees, new buyers, and any doubt about whether the removal happens at all. It is not a reason to sell: a subnet is removed only when it is first in line
 and a newcomer needs its place.
 
-Could another payout rule avoid this? [Not one without a memory](PAYOUT_RULES.md).
+Could another payout rule avoid this? [Not one that looks only at the pool](PAYOUT_RULES.md), but there is one that does better.

@@ -1,9 +1,9 @@
-# No payout rule can avoid both problems
+# No simple payout rule can avoid both problems, and one that does better
 
 When Bittensor removes a subnet, a rule decides how much TAO each token gets from the subnet's pool. The chain has used two rules. Under the older one,
 someone can profit by buying just before a removal. Under the newer one, holders do best by racing each other to sell. This page proves that it had to be
-one or the other: a rule that looks only at the pool at the moment of removal can't avoid both. A rule that also remembers who bought late does better
-than either. We looked for an earlier statement of this for Bittensor and found none.
+one or the other: a rule that looks only at the pool at the moment of removal can't avoid both. A rule that first undoes
+the last week's buying does better than either. We looked for an earlier statement of this for Bittensor and found none.
 
 `radar/payout_rules.py` computes the numbers, and `tests/test_payout_rules.py` checks the claims in exact fractions.
 
@@ -14,6 +14,9 @@ memory: it sees where the pool ended up, not how it got there. Two things we wou
 
 - **No free money.** Nobody can come out ahead by buying tokens just before the removal and collecting the payout.
 - **No race.** A holder who waits is paid at least what the next token sold would bring.
+
+We assume that there are tokens outside the pool, that many people hold them, and that each holds too little to move the price much. Somebody who holds
+everything has nobody to race. A few large holders could also wait for each other under a rule that threatens to pay nothing once anybody sells.
 
 ## The proof
 
@@ -37,16 +40,48 @@ No rule can pay out more than the pool holds, so `f ≤ T/H`. **That is exactly 
 after the purchase, buying `x` tokens costs `T·x/(A+x)` and brings `T·x/H`. That is a profit whenever `H < A+x`: when there are now fewer tokens outside
 than the pool held before.
 
-## The way out: remember
+## Our rule: undo the last week's buying first
 
-Pay tokens bought in the last while (a week, say) `T/(A+H)` each. Share everything else among the tokens held for longer.
+Call a token recent if its holder bought it in the last week, and let `X` be how many there are. The rule:
 
-- A late buyer gets no more than the purchase cost. Someone who already holds tokens gains nothing by buying more either.
-- If nobody bought late, everybody is paid as under the older rule, so the race is the smallest possible.
-- It never pays out more than the pool holds.
+> Recent tokens get an equal share, or what selling all of them back into the pool together would bring, whichever is less. The rest is shared equally among
+> the tokens held for longer. If there are none, it is left over.
 
-It costs the chain some storage: the least each holder has had over that time. It doesn't help against somebody who sees a removal coming more than a
-week ahead, though they then carry the price risk for that week.
+The chain already sells one kind of holding, the validators' shared funds, back into the pool before it pays a removal. This does the same with recent
+tokens, and gives the proceeds to their buyers.
+
+**Late buying is useless.** Whatever somebody buys and sells in that week, with any number of wallets and in any order, they could have done at least as well by only
+selling and then waiting, if nobody else trades. *Proof.* Say they held `m` tokens before, still hold `L` of those, and hold `X` recent ones.
+Selling all `X` back takes the pool exactly to where it would be if they had only sold `m − L`: a pool's state depends on how many tokens are in it, not on the
+path.
+
+- *If the buying is undone,* the recent tokens bring exactly what takes the pool there, and the rest is shared from there. So they get exactly what selling
+  `m − L` and waiting would have given. Everybody else also gets what they would have got without them.
+- *If an equal share is less than that,* the recent tokens lose something, and it goes to all the long-held ones. This person holds at most all of those, so
+  they get back at most what they lost. Selling the shared funds comes in between, and brings more after a purchase than before, but never by more than
+  the purchase cost. ∎
+
+**It keeps the smallest race.** If nobody bought in the last week, it is the older rule.
+
+**It is fair to honest late buyers.** Under the newer rule a small buyer waits for much less than the price. Here, if recent tokens are 5% of what the pool holds,
+waiting brings them about 5% less than the price (equal weights, no shared funds), or an equal share if that is lower.
+
+**It never pays out more than the pool holds,** because it only splits what is there.
+
+### Two rules we tried first, and how they broke
+
+- *Pay recent tokens `T/(A+H)`.* This was on this page for a few hours. It gives no free money either, but it treats everybody who bought in the last week as harshly
+  as the newer rule does, so they would all race to sell. The page didn't say so.
+- *Give each buyer their money back at most.* This breaks with two wallets. The first buys, the second buys at the higher price, and the first sells back. The second now has a
+  receipt for more than the two spent together. That is why our rule looks at all recent tokens together and never at what anybody paid.
+
+`tests/test_payout_rules.py` plays 4,000 random games against the rule in exact fractions: up to four wallets and six trades each, with and without shared
+funds and chain tokens. We ran 120,000 more with uneven pool weights and 80-digit numbers. Buying never helped, and it changed nothing whenever it was undone.
+
+### What it costs
+
+The chain has to remember, for each holder, the fewest tokens they had in the last week. Moving tokens to another wallet would count as buying. It
+doesn't help against somebody who sees a removal coming more than a week ahead, though they then carry the price risk for that week.
 
 ## Measured
 
@@ -56,12 +91,13 @@ On today's subnets, with each pool's own weights, the validators' shared funds a
 | --- | --- | --- | --- | --- |
 | Older: share it among holders | 47 | 92 | 0 | 49% sold |
 | Newer: count the pool's tokens too | 0 | 139 | 0 | never stops |
-| With a memory | 0 | 92 | 47 | 49% sold |
+| Ours: undo late buying first | 0 | 92 | 47 | 49% sold |
 
-The proof says every subnet must have at least one of the two problems under a rule without a memory. Here each has exactly one. In the 35 subnets that are under the newer
-rule, holders together would be paid 14,784 TAO. Under the older rule, or the one with a memory, it would be 28,002 TAO.
+The proof says every subnet must have at least one of the two problems under a rule that looks only at the pool. Here each has exactly one. In the 35 subnets that are under the newer
+rule, holders together would be paid 14,784 TAO. Under the older rule, or ours, it would be 28,002 TAO. The row for our rule assumes that nobody bought in
+the last week, because we don't know who did.
 
 ## What it leaves out
 
-Fees, which make buying late a little less attractive. Doubt about whether the removal happens at all. Other people trading at the same time: if several
-buy late, they share the gain. The table shows what the rules would allow, not what anybody has earned.
+Fees, which make buying late a little less attractive. Doubt about whether the removal happens at all. Other people trading at the same time: somebody who
+buys early in a week of buying can still gain from those who buy after them, as in any market. The table shows what the rules would allow, not what anybody has earned.

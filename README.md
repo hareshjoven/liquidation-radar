@@ -26,8 +26,8 @@ Other tools list the subnets most at risk today. This page adds what we could no
   leaving first always pays more, for a stake of any size. Older ones have a brake. For some, the rush alone would put
   them first in line: the fear feeds itself. We found nobody who had worked this out; [the proof](docs/EXIT_RUSH.md) is one page.
 - **Why no simple payout rule can fix that.** The chain has used two rules. One rewards people who buy just before a removal, the other makes holders race
-  to sell. We [proved](docs/PAYOUT_RULES.md) that any rule which looks only at the pool must do one or the other, and give one with a short memory that does
-  better than both. Switch between the three on the page and watch every subnet cross the line.
+  to sell. We [proved](docs/PAYOUT_RULES.md) that any rule which looks only at the pool must do one or the other, and give one that undoes
+  the last week's buying first and does better than both. Switch between the three on the page and watch every subnet cross the line.
 - **The earliest possible date, and what it would cost.** The cheapest way to fill the free places and trigger the first removal, solved by working
   backwards over price and time.
 - **A card for a subnet's own site.** Any subnet's place in line as a small live card. Copy one line of code from the page. The visitor's browser reads the chain, so it needs no key and
