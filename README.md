@@ -22,6 +22,8 @@ Other tools list the subnets most at risk today. This page adds what we could no
 - **The payout against the price.** What each token would be paid if its subnet were removed now, next to what it trades for.
 - **The earliest possible date, and what it would cost.** The cheapest way to fill the free places and trigger the first removal, solved by working
   backwards over price and time.
+- **A card for a subnet's own site.** Any subnet's place in line as a small live card. Copy one line of code from the page. The visitor's browser reads the chain, so it needs no key and
+  no server of ours.
 - **A check against the past.** The removal rule was run one block before every subnet handover we could find.
 
 **Look up a wallet.** Paste an address and the page shows which of its holdings are near the exit, what selling them would bring now, and what a

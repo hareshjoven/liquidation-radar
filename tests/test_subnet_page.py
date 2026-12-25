@@ -104,5 +104,31 @@ class Page(unittest.TestCase):
                 self.assertAlmostEqual(got, tao, delta=1e-6 * max(tao, 1e-3))
 
 
+@unittest.skipUnless(shutil.which("node") and PAGE.exists(), "needs node and a built page")
+class Card(unittest.TestCase):
+    def test_the_card_for_other_sites(self):
+        rec = json.loads(PAGE.read_text(encoding="utf8").split('id="data">')[1].split("</script>")[0])["record"]
+        a = lambda x: np.array([np.nan if v is None else v for v in x], float)
+        net = subnets.Network(rec["block"], rec["limit"], rec["immunity"], rec["gap"], rec["last"], rec["lastBlock"], rec["fall"], rec["min"], rec["weight"], rec["fresh"], a(rec["id"]).astype(int), rec["name"],
+                              a(rec["tao"]), a(rec["alpha"]), a(rec["held"]), a(rec["basket"]), a(rec["protocol"]), a(rec["quote"]), a(rec["slow"]), a(rec["born"]), a(rec["started"]), a(rec["halving"]), rec["dollar"])
+        line = [int(i) for i in subnets.queue(net, net.block, subnets.ahead(net, 0))]
+        safe = next(i for i in range(net.count) if i not in line)
+        nasty = '</b><img src=x onerror=alert(1)>"\''
+        asks = [{"at": line[0]}, {"at": line[1]}, {"at": line[-1]}, {"at": safe}, {"at": line[1], "name": nasty}]
+        run = subprocess.run(["node", "tests/subnet_card.js", str(PAGE)], input=json.dumps(asks), capture_output=True, encoding="utf8", check=True)
+        first, second, last, new, hostile = json.loads(run.stdout)
+        self.assertIn("First in line to be removed", first)
+        self.assertIn(f"2nd of {len(line)} in line", second)
+        self.assertIn(f"of {len(line)} in line", last)
+        self.assertIn("Protected as a newcomer until", new)
+        for text in (first, second, last):
+            self.assertEqual(text.count("<rect"), len(line))
+            self.assertEqual(text.count("var(--hot)"), 1)
+        self.assertNotIn("var(--hot)", new)
+        self.assertIn(f'href="https://example.org/subnets.html#{rec["id"][line[1]]}"', second)
+        self.assertNotIn("<img", hostile)
+        self.assertEqual(hostile.count("<"), second.count("<"))
+
+
 if __name__ == "__main__":
     unittest.main()
