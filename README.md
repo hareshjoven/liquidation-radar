@@ -2,6 +2,8 @@
 
 **See what breaks before it breaks, on Ethereum's lending markets and on Bittensor.**
 
+![The Bittensor page: every subnet as a dot by its slow price, with the first in line named](docs/pictures/subnets.webp)
+
 There are two pages. Each is a single file with no server behind it.
 
 | Page | The question it answers | Where the numbers come from |
@@ -28,6 +30,9 @@ Other tools list the subnets most at risk today. This page adds what we could no
 - **Why no simple payout rule can fix that.** The chain has used two rules. One rewards people who buy just before a removal, the other makes holders race
   to sell. We [proved](docs/PAYOUT_RULES.md) that no rule which looks only at the pool can avoid both, and give one that undoes
   the last week's buying first and does better than both. It is written up as a [draft proposal](proposal/BIT-draft.md). Switch between the three on the page and watch every subnet cross the line.
+
+  ![Each trading subnet as a dot under the three payout rules. Under the older rule every dot rewards late buying or a race to sell, under the newer rule all of them race, and under ours 45 do neither](docs/pictures/rules.webp)
+
 - **Who has borrowed against each subnet.** Since December 2026 Bittensor has shorts and longs of its own. The page shows them as a share of each pool and settles them before
   it works out a payout, as the chain does. Leaving them out gives a payout that is more than 1% off in 38 of today's subnets.
 - **The earliest possible date, and what it would cost.** The cheapest way to fill the free places and trigger the first removal, solved by working
@@ -72,6 +77,8 @@ gets its number and most pay about 20 blocks before that. The formula didn't cha
   Both are the subnets' own numbers and we can't check them. We average whole days only and save them with the page, to keep it light on phones.
 
 ## Ethereum: break the market
+
+![The Ethereum page: every large borrower as a dot around the centre, with the gentlest crash that breaks $100M](docs/pictures/market.webp)
 
 - **Every borrower, every hour.** The radar rebuilds all positions on Aave v3 core and six Compound v3 markets from chain state. The debt it finds
   is checked against each market's own total, and every hourly record stores the gap.
@@ -124,7 +131,7 @@ Tests (the page tests need Node, and skip themselves if no page has been built):
 python -m unittest discover -s tests
 ```
 
-`python -m radar.deck` rewrites the pitch deck from the same data. [The deck](docs/deck/deck.pdf), [the demo script](docs/DEMO_SCRIPT.md). `node tools/demo.mjs` records a captioned demo video
+`python -m radar.deck` rewrites the pitch deck from the same data. [The deck](docs/deck/deck.pdf), [the demo script](docs/DEMO_SCRIPT.md). `node tools/pictures.mjs` retakes the pictures above. `node tools/demo.mjs` records a captioned demo video
 from the page itself (needs Edge or Chrome, and ffmpeg).
 
 ## How it is put together

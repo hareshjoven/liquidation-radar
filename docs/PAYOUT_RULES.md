@@ -109,6 +109,8 @@ On today's subnets, with each pool's own weights, the validators' shared funds a
 | Newer: count the pool's tokens too | 0 | 139 | 0 | never stops |
 | Ours: undo late buying first | 0 | 94 | 45 | 50% sold |
 
+![Each trading subnet as a dot under the three payout rules](pictures/rules.webp)
+
 The proof says that such a rule must fail somewhere, not that it fails on every subnet. On today's 139, each of the chain's rules has exactly one of the two problems on every subnet.
 
 The first column is about somebody who arrives with nothing. Somebody who already owns all of the shared funds in a subnet could profit in 60 subnets under the older rule. Under ours it is
