@@ -174,12 +174,31 @@ def climb(net: Network, i: int, places: int, blocks: float) -> float:
     return np.inf if price > 1 else float(net.tao[i] * (max(price / net.price[i], 1) ** (1 - net.quote[i]) - 1))
 
 
-def payout(net: Network) -> np.ndarray:
-    """TAO paid for each alpha if the subnet were removed now, or zero where nobody holds any. The chain sells the shared funds' alpha into the pool first."""
-    alpha = net.alpha + net.basket
+def payout(net: Network, sold: float | np.ndarray = 0.0) -> np.ndarray:
+    """TAO paid for each alpha if the subnet were removed now, or zero where nobody holds any. The chain sells the shared funds' alpha into the pool first.
+
+    `sold` is alpha that other holders have sold into the pool just before."""
+    alpha = net.alpha + net.basket + sold
     tao = net.tao * np.divide(net.alpha, alpha, out=np.ones_like(alpha), where=alpha > 0) ** ((1 - net.quote) / net.quote)
-    shares = net.held - net.basket + net.protocol + np.where(net.born > net.fresh_from, alpha, 0)
+    shares = net.held - net.basket - sold + net.protocol + np.where(net.born > net.fresh_from, alpha, 0)
     return np.divide(tao, shares, out=np.zeros_like(tao), where=net.held > net.basket)
+
+
+def rush(net: Network, i: int) -> float:
+    """If a removal were certain: the share of the holders' alpha that would be sold before staying for the payout pays as well. 1 if it never does.
+
+    The next alpha sold brings less each time, and that falls faster than the payout, so there is at most one such point."""
+    free, power = net.held[i] - net.basket[i], (1 - net.quote[i]) / net.quote[i]
+    leave = lambda x: net.price[i] * (net.alpha[i] / (net.alpha[i] + x)) ** (1 + power) > payout(net, x)[i]
+    if free <= 0 or not leave(0.0):
+        return 0.0
+    low, high = 0.0, 1 - 1e-9
+    if leave(high * free):
+        return 1.0
+    for _ in range(50):
+        half = (low + high) / 2
+        low, high = (half, high) if leave(half * free) else (low, half)
+    return low
 
 
 def lock_cost(net: Network, blocks: float) -> float:

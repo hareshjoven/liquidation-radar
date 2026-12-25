@@ -2,6 +2,7 @@ import gzip
 import hashlib
 import json
 import random
+import re
 import shutil
 import subprocess
 import unittest
@@ -61,6 +62,11 @@ class Page(unittest.TestCase):
         cls.net = subnets.Network(r["block"], r["limit"], r["immunity"], r["gap"], r["last"], r["lastBlock"], r["fall"], r["min"], r["weight"], r["fresh"], a(r["id"]).astype(int), r["name"],
                                   a(r["tao"]), a(r["alpha"]), a(r["held"]), a(r["basket"]), a(r["protocol"]), a(r["quote"]), a(r["slow"]), a(r["born"]), a(r["started"]), a(r["halving"]), r["dollar"])
 
+    def test_the_page_script_is_valid(self):
+        for script in re.findall(r"<script>(.*?)</script>", PAGE.read_text("utf8"), re.S):
+            check = subprocess.run(["node", "--check", "-"], input=script.encode(), capture_output=True)
+            self.assertEqual(check.returncode, 0, check.stderr.decode()[-300:])
+
     def test_the_browser_decodes_the_chain_as_python_does(self):
         for k, v in self.rec.items():
             if k in ("time", "name", "id"):
@@ -73,6 +79,10 @@ class Page(unittest.TestCase):
         n, p = self.net, self.page
         np.testing.assert_allclose(p["price"], n.price, rtol=1e-6)
         np.testing.assert_allclose(p["payout"], subnets.payout(n), rtol=1e-6)
+        np.testing.assert_allclose(p["stay"], [subnets.payout(n, (n.held[i] - n.basket[i]) * 0.3)[i] for i in range(n.count)], rtol=1e-6)
+        for i, got in enumerate(p["rush"]):
+            if got is not None:
+                self.assertAlmostEqual(got, subnets.rush(n, i), places=6)
         self.assertEqual(p["soonest"], subnets.soonest(n))
         for k, b in enumerate(BLOCKS):
             self.assertAlmostEqual(p["lock"][k], subnets.lock_cost(n, b), places=5)

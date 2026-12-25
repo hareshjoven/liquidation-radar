@@ -1,4 +1,6 @@
+import random
 import unittest
+from fractions import Fraction
 
 import numpy as np
 
@@ -98,6 +100,36 @@ class Rules(unittest.TestCase):
         self.assertAlmostEqual(got[0], 1000 * 0.8 / 175_000)
         self.assertAlmostEqual(got[2], 3000 * 0.8 / (75_000 + 125_000))
         self.assertEqual(got[3], 0)  # nobody but the funds holds any
+
+    def test_a_rush_for_the_exit_stops_where_staying_pays_as_well(self):
+        net = network()
+        self.assertAlmostEqual(subnets.rush(net, 0), (200_000 - 100_000) / 2 / 200_000)  # (held - pool) / 2 when the pool weighs both sides equally
+        self.assertEqual(subnets.rush(net, 1), 0)  # fewer tokens held than in the pool: staying already pays more
+        self.assertEqual(subnets.rush(net, 2), 1)  # a newer subnet
+        self.assertEqual(subnets.rush(network(held=np.array([0.0, 1, 1, 1])), 0), 0)
+
+    def test_nobody_in_a_newer_subnet_gains_by_staying(self):
+        rng = random.Random(5)
+        amount = lambda low, high: Fraction(rng.randint(low, high), rng.randint(1, 50))
+        for _ in range(5000):
+            tao, pool, held, funds, protocol = amount(1, 9999), amount(1, 9999), amount(1, 9999), amount(0, 999), amount(0, 999)
+            sold = held * Fraction(rng.randint(0, 999), 1000)
+            stay = lambda s: tao * pool / (pool + s + funds) / (held - s + protocol + pool + s + funds)
+            self.assertGreater(tao * pool / (pool + sold) ** 2, stay(sold))
+            self.assertGreaterEqual(stay(sold), stay(held * Fraction(999, 1000)))  # and those who sell later only make staying worse
+            out, left = tao * sold / (pool + sold), tao * pool / (pool + sold) / (held + pool) * (held - sold)
+            self.assertEqual(out + left, tao * held / (held + pool))  # with no funds or protocol tokens, holders together get the same
+
+    def test_the_stopping_point_is_the_only_one(self):
+        rng = random.Random(6)
+        for _ in range(300):
+            net = network(tao=np.full(4, rng.uniform(1, 1e5)), alpha=np.full(4, rng.uniform(1e3, 1e6)), held=np.full(4, rng.uniform(1e3, 3e6)), basket=np.full(4, rng.uniform(0, 900)),
+                          protocol=np.full(4, rng.uniform(0, 1e5)), quote=np.full(4, rng.uniform(0.4, 0.6)))
+            free, power, stop = net.held[0] - net.basket[0], 1 / net.quote[0], subnets.rush(net, 0)
+            for share in np.linspace(0, 0.999, 60):
+                more = net.price[0] * (net.alpha[0] / (net.alpha[0] + share * free)) ** power > subnets.payout(net, share * free)[0]
+                if abs(share - stop) > 1e-6:
+                    self.assertEqual(more, share < stop)
 
     def test_payout_known_before_subnet_57_was_removed(self):
         early = {"tao": 1107842496834, "alpha": 587525239745329, "protocol": 70615680938887, "born": 8057320, "newer": 8334450, "quote": 0.5, "more": [0, 0, 0]}
