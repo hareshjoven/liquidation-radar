@@ -227,7 +227,7 @@ function tell(){
     put(big,Math.abs(mean)>5e-5?sg(mean):'0%');put(small,js.length===1?'$'+num(Math.round(B.price[js[0]]*(1+mean))):one?'all four':'on average')}
   const{debt,count}=past(shown),far=size(shown),done=debt>=goal,b=best();
   put($('sum'),usd(debt));$('meter').style.transform=`scaleX(${Math.min(1,debt/goalAt)})`;
-  put($('verdict'),!far?`Drag a price, or ${touch?'tap':'click'} a dot to aim at it. Big dots are big loans.`:done?`Broken, by a crash <b>${far.toFixed(1)} times</b> a typical day. ${far<=b.distance*1.02?'We know of nothing gentler.':`Our best is <b>${b.distance.toFixed(1)}</b>. Can you get closer?`}`:`${many(count,'borrower')} past the limit. You need <b>${usd(goal-debt)}</b> more.`);
+  put($('verdict'),!far?`Drag a price, or ${touch?'tap':'click'} a dot to aim at it. Big dots are big loans.`:done?`Broken, by a crash <b>${far.toFixed(1)} times</b> a typical day. ${far<=b.distance*1.02?b.distance<b.floor*1.0001?'Proven: nothing gentler can do it.':'We know of nothing gentler.':`Our best is <b>${b.distance.toFixed(1)}</b>. Can you get closer?`}`:`${many(count,'borrower')} past the limit. You need <b>${usd(goal-debt)}</b> more.`);
   return done}
 function play(){const far=size(move),o=far?often(move):0;
   put($('rare'),(note?note+' ':'')+(far?`${past(move).debt>=goal?'':`This crash is ${far.toFixed(1)} times a typical day. `}${o?`${pct(o).replace('<','&lt;')} of the past year's 24-hour windows went this far in this direction.`:'No 24-hour window in the past year went this far in this direction.'}`:'The dots are real borrowers on Ethereum. The centre is where their loans can be force-sold.'));
@@ -236,7 +236,9 @@ function play(){const far=size(move),o=far?often(move):0;
 const goals=D.nearest.paths.filter(p=>[25e6,1e8,2.5e8,5e8].includes(p.target)).map(p=>p.target),short=v=>usd(v).replace(/\.0+(?=\D|$)/,'');
 let year2=()=>{};
 press($('goal'),goals.map(short),goals.indexOf(goal),i=>{goal=goals[i];play();year2()});
-const tries=[['Reset',()=>Array(M).fill(0)],...B.crashes.map(c=>[when(Date.parse(c.day+'T00:00Z'),'UTC',{day:'numeric',month:'short'}),()=>c.move]),['Our best',()=>B.names.map(n=>best().move[n]*(1+1e-4))]];
+const tries=[['Reset',()=>Array(M).fill(0)],...B.crashes.map(c=>[when(Date.parse(c.day+'T00:00Z'),'UTC',{day:'numeric',month:'short'}),()=>c.move]),['Our best',()=>{
+  // The saved answer counts every loan. The game leaves out the smallest, so it may need a hair more here.
+  for(let grow=1+1e-4;;grow+=5e-4){const m=B.names.map(n=>best().move[n]*grow);if(grow>1.02||past(m).debt>=goal)return m}}]];
 press($('tries'),tries.map(t=>t[0]),-1,i=>{set(tries[i][1]());if(i)$('tries').children[i].setAttribute('aria-pressed',true)});
 // A challenge is the target and the move, so the link alone rebuilds it.
 const boast=()=>{const d=past(move).debt;return d>=goal?`I pushed ${usd(d)} of Ethereum loans past their limit with a crash ${size(move).toFixed(1)} times a typical day. Can you find a gentler one?`:`Can you break ${short(goal)} of Ethereum loans? I got to ${usd(d)}.`};
@@ -253,7 +255,7 @@ function open2(){const h=new URLSearchParams(location.hash.slice(1)),m=(h.get('m
 radar.fit();play();open2();addEventListener('hashchange',open2);
 // The page opens with one real crash hitting today's borrowers, then hands over. Any touch ends it at once.
 if(!location.hash&&!calm.matches){const c=B.crashes.reduce((a,c)=>past(c.move).debt>past(a.move).debt?c:a),zero=Array(M).fill(0),day=when(Date.parse(c.day+'T00:00Z'),'UTC',{day:'numeric',month:'long',year:'numeric'}),wait=(ms,f)=>new Promise(r=>shows.push(setTimeout(r,ms))).then(f),shows=[];
-  const over=()=>{shows.forEach(clearTimeout);removeEventListener('pointerdown',stop,true);removeEventListener('keydown',stop,true)},stop=()=>{over();if(move.some(v=>v))set(zero)};addEventListener('pointerdown',stop,true);addEventListener('keydown',stop,true);
+  const ends=['pointerdown','keydown','click'],over=()=>{shows.forEach(clearTimeout);ends.forEach(n=>removeEventListener(n,stop,true))},stop=()=>{over();if(move.some(v=>v))set(zero)};ends.forEach(n=>addEventListener(n,stop,true));
   wait(900,()=>{if(scrollY<200){set(c.move,`This is the crash of ${day}, hitting the borrowers of today.`);wait(3600,()=>{over();set(zero)})}else over()})}
 // Everything below the game is drawn when it is about to be seen.
 const drawn=[],later=(id,f)=>{const go=new IntersectionObserver(e=>{if(!e.some(x=>x.isIntersecting))return;go.disconnect();drawn.push(f);f()},{rootMargin:'600px'});go.observe($(id))};
@@ -297,7 +299,8 @@ const drawn=[],later=(id,f)=>{const go=new IntersectionObserver(e=>{if(!e.some(x
 <h2>The shortest path to disaster</h2>
 <p>This is the answer to the game above. Prices never fall by the same amount together. So we search every mix of rises and falls for the least unusual one-day move that puts a chosen amount of debt past its limit.</p>
 <div class="pick" id="nearPick" role="group" aria-label="Debt past its limit"></div>
-<div class="hero even" style="margin-top:28px"><div id="nearChart"></div><div><p class="lead" id="nearSay"></p><p class="dim" id="nearMore" style="margin-top:16px"></p></div></div>
+<div class="hero even" style="margin-top:28px"><div id="nearChart"></div><div><p class="lead" id="nearSay"></p><p id="nearProof" style="margin-top:16px"></p><p class="dim" id="nearMore" style="margin-top:16px"></p></div></div>
+<details><summary>How can a search prove nothing was missed?</summary><p class="dim" style="max-width:75ch">Each borrower alone has a smallest move that breaks them, and that one has an exact formula. A move that breaks a group must be at least as large as the hardest of those. So we line borrowers up from easiest to hardest and add up their debt until it reaches the target. Nothing smaller than that point can work, however long anyone searches.</p></details>
 <details><summary>How far must each asset fall if it leads and the others follow?</summary><div class="wide" id="nearTable"></div></details>
 <p class="dim" style="max-width:100ch"><small>“Unusual” is measured against the past year of daily pool-price moves, including how the assets move together. This describes the borrowers in the latest record. It is not a forecast, and it ignores anyone who repays in time.</small></p>
 </div></section>
@@ -319,7 +322,9 @@ const drawn=[],later=(id,f)=>{const go=new IntersectionObserver(e=>{if(!e.some(x
 </div></section>
 
 <section class="band later" id="race"><div class="in">
-<h2 id="raceTitle"></h2><p id="raceText"></p><div id="raceChart"></div>
+<h2 id="raceTitle"></h2><p id="raceText" style="max-width:75ch"></p><div id="raceChart" style="max-width:760px;margin-top:28px"></div>
+<details><summary>See all the numbers</summary><div class="wide" id="raceTable"></div><div class="wide" id="raceCalm" style="margin-top:20px"></div></details>
+<p class="dim" style="max-width:75ch"><small>The score is log loss, a standard way to grade odds. It punishes confident mistakes most. A lead only counts as clear if its whole 95% range is above zero.</small></p>
 </div></section>
 
 <section class="band later deep" id="h3"><div class="in">
@@ -433,6 +438,8 @@ if(D.nearest){
     $('nearSay').innerHTML=`This move puts <b>${usd(o.debt)}</b> past its limit across ${many(Math.round(o.count),'position')}. It is <b>${o.distance.toFixed(1)} times</b> a typical day's swing.`};
   path=()=>{const p=N[k],v=Object.values(p.move),to={v,big:Math.max(...v.map(Math.abs)),up:v.some(x=>x>.0005)?1:0,debt:p.debt,count:p.count,distance:p.distance},was=on;
     if(was)tween('near',620,u=>paint(on=Object.fromEntries(Object.entries(to).map(([n,x])=>[n,n==='v'?x.map((y,i)=>mix(was.v[i],y,u)):mix(was[n],x,u)]))));else paint(on=to);
+    const gap=p.distance/p.floor-1;
+    $('nearProof').textContent=!p.floor?'':gap<1e-4?'Proven: for these loans, no smaller move can do it.':`Proven: for these loans, nothing below ${p.floor.toFixed(1)} times can do it. Our answer is within ${pct(gap)} of the best possible.`;
     $('nearMore').textContent=(p.seen?`Over the past year, ${pct(p.seen)} of 24-hour windows went at least this far in this direction.`:`No 24-hour window in the past year went this far in this direction.`)+(p.largest>p.debt*.4?` One borrower alone holds ${usd(p.largest)} of it.`:'')+(p.joint_distance?` An equal fall in every asset, gold included, would also get there at ${pct(p.joint_fall)}, but that is ${p.joint_distance.toFixed(1)} times a typical swing, because gold rarely falls with the rest.`:'');
     $('nearTable').innerHTML=table(['Leader','Move needed','Times a typical day','Share of past-year windows'],D.nearest.led_by[p.target].map(r=>[full[r.asset],sg(r.move),r.sigmas.toFixed(1),r.seen?pct(r.seen):'Never']))};
   press($('nearPick'),N.map(p=>usd(p.target).replace(/\.0+/,'')),k,i=>{k=i;path()});later('near',path);
@@ -450,7 +457,16 @@ for(let d=d0;d<=d1;d++){cells+=`<b>${when(d*DAY*1e3,'UTC',{day:'numeric',month:'
 $('log').innerHTML=cells;
 $('logText').textContent=`${many(G.records,'record')} so far, ${G.missing.length?many(G.missing.length,'hour')+' missed':'none missed'}. Each row is a day and each cell an hour, Singapore time.`;
 
-if(!D.race)$('race').remove();
+if(D.race){
+  const R=D.race.all,calm=D.race.without_three_worst_books,name={race:'Race model',platt:'Our odds, corrected',radar:'Our odds today',boost:'Machine learning',clim:'Past year',gbm:'Random walk'},clear=x=>x[1]>0;
+  $('raceTitle').textContent=race.pass?'Modelling the owner helps':'Modelling the owner did not help enough';
+  $('raceText').textContent=`A crash is a race: the price falls while the owner tries to repay in time. We built a model of both sides and tested it once on ${R.books} past days it had never seen, with ${num(R.liquidated)} liquidations. `+(race.pass?'It beat every required rival.':`It beat ${Object.values(R.race_lead).filter(x=>x[0]>0).length} of 5 rivals on average, but ${Object.values(R.race_lead).some(clear)?'not all of those leads are clear':'none of those leads is clear'}. Simply correcting our own odds scored better. So we don't use it.`);
+  const order=Object.keys(name).sort((x,y)=>R.log_loss[x]-R.log_loss[y]),top=Math.max(...Object.values(R.log_loss));
+  later('race',()=>{const W=Math.max(300,$('raceChart').clientWidth),h=40,l=168;
+    $('raceChart').innerHTML=`<p class="dim" style="margin:0 0 8px">Error score. Shorter is better.</p><svg viewBox="0 0 ${W} ${h*order.length}" role="img" aria-label="Error score of each method, shorter is better">${order.map((n,i)=>{const w=Math.max(6,R.log_loss[n]/top*(W-l-76)),y=i*h+8;return`<text x="0" y="${y+17}" style="fill:var(--ink);font-size:16px${n==='race'?';font-weight:700':''}">${name[n]}</text><path fill="var(${n==='race'?'--a':'--cool'})" d="M${l} ${y}h${w-4}q4 0 4 4v16q0 4 -4 4h${4-w}z"/><text x="${l+w+8}" y="${y+17}" style="fill:var(--ink);font-size:16px;font-variant-numeric:tabular-nums">${(R.log_loss[n]*1e3).toFixed(2)}</text>`}).join('')}</svg>`});
+  const f=x=>(x>0?'+':x<0?'−':'')+Math.abs(x*1e3).toFixed(2),rows=d=>table(['Method','Error score','Liquidations expected','Race lead','95% range'],Object.keys(name).sort((x,y)=>d.log_loss[x]-d.log_loss[y]).map(n=>[name[n],(d.log_loss[n]*1e3).toFixed(2),num(Math.round(d.expected[n])),...(n==='race'?['','']:[f(d.race_lead[n][0]),`${f(d.race_lead[n][1])} to ${f(d.race_lead[n][2])}`])]));
+  $('raceTable').innerHTML=`<h3>All ${R.books} days: ${num(R.liquidated)} liquidations</h3>`+rows(R);$('raceCalm').innerHTML=`<h3>Without the three worst: ${num(calm.liquidated)} liquidations</h3>`+rows(calm);
+}else $('race').remove();
 if(D.h3){
   const say=d=>[many(d.hours,'hour'),d.median_error.static.toFixed(2),d.median_error.fixed.toFixed(2)],days=Object.keys(D.h3.by_day),day=k=>when(Date.parse(k+'T00:00Z'),'UTC',{dateStyle:'medium'});
   const of=k=>D.h3.hours.filter(h=>!k||h.day===k),sum=(k,m)=>usd(of(k).reduce((s,h)=>s+h[m],0)),row=(n,k,d)=>[n,sum(k,'observed'),sum(k,'static'),sum(k,'fixed'),...say(d)];

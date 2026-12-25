@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import sys
 
 import numpy as np
 import numba
@@ -82,6 +83,20 @@ def search(weights: np.ndarray, debt: np.ndarray, root: np.ndarray, target: floa
     return float(value[i]), value[i] * (root @ best[i])
 
 
+def floor(weights: np.ndarray, debt: np.ndarray, cover: np.ndarray, target: float) -> float:
+    """No move shorter than this reaches the target, whatever the search missed.
+
+    One position alone fails first at its margin divided by its typical daily swing. A move that breaks a group is at least as long as the
+    largest of those distances in the group, so the group with the smallest ones sets the floor.
+    """
+    margin, risky = weights.sum(1), weights[:, :-1]
+    swing = np.sqrt(np.einsum("ij,jk,ik->i", risky, cover, risky))
+    own = np.divide(margin, swing, out=np.full(len(margin), np.inf), where=swing > 0)
+    order = np.argsort(own)
+    k = np.searchsorted(np.cumsum(debt[order]), target)
+    return float(own[order[k]]) if k < len(order) else np.inf
+
+
 def along(weights, debt, move, target) -> float:
     return float(reach(weights.sum(1), weights[:, :-1], debt, np.asarray(move, float)[None], target)[0])
 
@@ -103,7 +118,7 @@ def study(weights: np.ndarray, debt: np.ndarray, history: np.ndarray, targets=TA
         hit = weights @ price < 0
         joint = along(weights, debt, -np.ones(len(move)), target)
         toward = history @ inverse @ move / far
-        out.append({"target": target, "distance": far, "second_search": again, "move": dict(zip(NAMES, move.tolist())),
+        out.append({"target": target, "distance": far, "second_search": again, "floor": floor(weights, debt, cover, target), "move": dict(zip(NAMES, move.tolist())),
                     "debt": float(debt[hit].sum()), "count": int(hit.sum()), "largest": float(debt[hit].max()),
                     "seen": float((toward >= far).mean()),
                     "joint_fall": joint if np.isfinite(joint) else None,
@@ -184,11 +199,11 @@ def past_year(when: int) -> pd.DataFrame:
     return samples.reindex(grid).ffill(limit=12).loc[:when].iloc[-365 * DAY :][NAMES].dropna()
 
 
-def run() -> dict:
+def run(block: int | None = None) -> dict:
     from .hourly import ORACLES
     from .rpc import Rpc
 
-    row = score.ledger()[-1]
+    row = [r for r in score.ledger() if block in (None, r["block"])][-1]
     books = [Book.load(FORWARD / row["files"][k][0]) for k in ("aave_v3", *("comet_" + m for m in MARKETS))]
     follows = leaders(Rpc(), books, row["block"], ORACLES)
     weights, debt = matrix(books, follows)
@@ -203,4 +218,4 @@ def run() -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(run(), indent=1))
+    print(json.dumps(run(int(sys.argv[1]) if sys.argv[1:] else None), indent=1))

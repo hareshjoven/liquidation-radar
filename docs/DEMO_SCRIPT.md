@@ -13,7 +13,7 @@ chain, so read them off the page on the day.
 | 1:22 | The cost curve | "What would it cost to force the first removal? In a hurry, about [29,000] TAO. If you wait [37] days and nobody else registers, about [18]." |
 | 1:38 | The check against the past | "Does the rule work? We went back over every removal since October 2025. It named the right subnet 68 times out of 68." |
 | 1:50 | Sealed forecasts. Press "Try it early" on a locked one, then "Open it" on a ready one | "These are sealed price forecasts from subnet 123. This one can't be opened yet, by me or by you. This one can, and my browser does the maths itself." |
-| 2:08 | Switch to `dashboard/index.html`, press Our best | "The same question on Ethereum: what is the gentlest crash that breaks a hundred million dollars of loans? You can try to beat it." |
+| 2:08 | Switch to `dashboard/index.html`, press Our best | "The same question on Ethereum: what is the gentlest crash that breaks a hundred million dollars of loans? You can try to beat it, but the page proves nothing smaller works." |
 | 2:22 | Back to the top of the Bittensor page | "We don't know yet whether those forecasts are any good. We score them once in January, by rules we wrote first, and publish the result either way." |
 
 ## Before recording

@@ -30,3 +30,51 @@ rivals (`platt`, `radar`, `gbm`) include zero. A pass on new books is unlikely.
 3. **Speed:** the path tracker was rewritten, finished books are cached, fewer workers run, and fitting is a separate step from the rivals.
 4. **v2:** adds how far the health factor swings on the path.
 5. **v3, the one tested:** adds the levels where an owner's action leaves the health factor.
+
+## Result: it failed
+
+The test ran once, on 25 December 2026, with the locked files above. Their hashes were the same afterwards.
+
+93 books from 1 September 2026, 1,568,939 borrower rows, 4,468 liquidations. Lower log loss and Brier score are better. A lead above zero favours the race.
+
+| Method | Log loss | Brier score | Liquidations expected | Race's lead in log loss (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| Race model | 0.008219 | 0.0019859 | 2,674 |  |
+| Our odds, corrected on past data (`platt`) | 0.008056 | 0.0019146 | 3,862 | -0.000162 (-0.001351 to +0.000547) |
+| Our odds as they are (`radar`) | 0.008491 | 0.0020505 | 2,334 | +0.000273 (-0.000033 to +0.000723) |
+| Machine learning (`boost`) | 0.009906 | 0.0022415 | 1,516 | +0.001687 (-0.000422 to +0.005606) |
+| Past year (`clim`) | 0.011409 | 0.0025370 | 1,081 | +0.003190 (-0.000406 to +0.010034) |
+| Random walk (`gbm`) | 0.015600 | 0.0025305 | 746 | +0.007382 (-0.000340 to +0.022704) |
+
+**Verdict under the rules: fail, and no strong pass.** On average the race scored better than four of its five rivals, but every one of those
+intervals includes zero. The simple correction of our own odds scored better than the race. So the race is not used for any headline
+odds, and it is not logged hourly.
+
+Three books hold 3,619 of the 4,468 liquidations. Without them:
+
+| Method | Log loss | Brier score | Liquidations expected | Race's lead in log loss (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| Race model | 0.001869 | 0.0003838 | 1,542 |  |
+| Our odds, corrected on past data (`platt`) | 0.002284 | 0.0004094 | 2,229 | +0.000415 (+0.000209 to +0.000691) |
+| Our odds as they are (`radar`) | 0.001929 | 0.0003985 | 1,204 | +0.000059 (-0.000079 to +0.000218) |
+| Machine learning (`boost`) | 0.001659 | 0.0003897 | 894 | -0.000210 (-0.000655 to +0.000215) |
+| Past year (`clim`) | 0.001865 | 0.0004053 | 911 | -0.000004 (-0.000368 to +0.000344) |
+| Random walk (`gbm`) | 0.001650 | 0.0003899 | 602 | -0.000219 (-0.000666 to +0.000185) |
+
+Here the race has the best Brier score but only the fourth best log loss. The one interval that excludes zero is its lead over the corrected odds.
+
+| Race odds | Borrower rows | Expected | Seen |
+| --- | ---: | ---: | ---: |
+| 0% to 0.01% | 1,293,265 | 22 | 107 |
+| 0.01% to 0.1% | 188,399 | 51 | 122 |
+| 0.1% to 1% | 59,140 | 193 | 283 |
+| 1% to 3% | 13,060 | 229 | 484 |
+| 3% to 10% | 9,072 | 499 | 922 |
+| 10% to 30% | 3,964 | 669 | 1,019 |
+| 30% to 100% | 2,039 | 1,012 | 1,531 |
+
+**What we learned**
+
+- The race still expects too few liquidations: 2,674 against 4,468 seen. Every band above saw more than it expected.
+- The order of the methods depends on a few crash days. With this little independent data, the test can't separate methods this close.
+- Knowing how owners behaved in the past did not give a clear gain over correcting the price-only odds.

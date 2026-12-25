@@ -42,6 +42,25 @@ class Nearest(unittest.TestCase):
             price = np.concatenate([1 + part @ root.T, np.ones((len(part), 1))], 1)
             self.assertLess(((price @ weights.T < 0) @ debt).max(), target)
 
+    def test_nothing_found_is_below_the_proven_floor(self):
+        met = 0
+        for seed in range(6):
+            weights, debt, history = world(seed, 150)
+            cover = np.cov(history.T)
+            for share in (0.02, 0.1, 0.4):
+                low = nearest.floor(weights, debt, cover, share * debt.sum())
+                far, _ = nearest.search(weights, debt, np.linalg.cholesky(cover), share * debt.sum())
+                self.assertLessEqual(low, far * (1 + 1e-9))
+                met += far < 1.25 * low
+        self.assertGreater(met, 0)
+
+    def test_the_floor_is_exact_for_one_position_and_infinite_without_enough_debt(self):
+        weights, _, history = world()
+        cover = np.cov(history.T)
+        row = weights[0]
+        self.assertAlmostEqual(nearest.floor(row[None], np.ones(1), cover, 1.0), row.sum() / np.sqrt(row[:-1] @ cover @ row[:-1]))
+        self.assertEqual(nearest.floor(row[None], np.ones(1), cover, 1.5), np.inf)
+
     def test_the_move_found_really_reaches_the_target(self):
         weights, debt, history = world(2)
         for row in nearest.study(weights, debt, history, [debt.sum() * f for f in (0.02, 0.1, 0.3)]):

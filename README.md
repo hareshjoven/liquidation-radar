@@ -52,7 +52,8 @@ gets its number and most pay about 20 blocks before that. The formula didn't cha
 - **Every borrower, every hour.** The radar rebuilds all positions on Aave v3 core and six Compound v3 markets from chain state. The debt it finds
   is checked against each market's own total, and every hourly record stores the gap.
 - **The gentlest crash.** Pick an amount of debt and the page finds the least unusual one-day move across all collateral that pushes that much past
-  its limit. You can then try to beat it by hand.
+  its limit. You can then try to beat it by hand. A formula also gives a size below which no crash can work. In the current record it proves
+  our answers for $10M to $100M cannot be beaten, and puts the $250M and $500M answers within 2% of the best possible.
 - **Real crash days, replayed.** Three days from the past year, with every position frozen the evening before and every real liquidation marked.
 - **Odds with a paper trail.** Each hour's odds are written down before the outcome is known, in a chain of hashes that shows any
   later edit. The log and the code that writes it are in [`evidence/`](evidence). The chain proves the order; only publishing it proves the date.
@@ -64,7 +65,7 @@ We wrote the tests down before seeing the results, and we publish them either wa
 | Claim | Result |
 | --- | --- |
 | A "reproduction number" for liquidations beats simple counting | **Failed and dropped.** Median error 7.13 against 1.58. [Details](docs/H3_RESULT.md) |
-| A race between the price and the borrower predicts liquidations better than four rivals | **Running.** Tested once on data kept aside. [Rules](docs/RACE_TEST.md) |
+| A race between the price and the borrower predicts liquidations better than four rivals | **No.** Its leads were too small to be sure of, and a simple correction of our own odds scored better. [Result](docs/RACE_RESULT.md) |
 | Hourly odds beat two simple baselines | **Running.** Scored once, after 17 January 2027. [Rules](docs/PREREGISTRATION.md) |
 | Subnet 123's sealed forecasts improve on ours | **Running.** Scored once, after 17 January 2027. [Rules](docs/MINERS_TEST.md) |
 | The removal rule names the right subnet one block before | **Held.** 68 of 68 past removals |
