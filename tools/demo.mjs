@@ -28,35 +28,33 @@ async function film(){
   const [free,all]=need(text('#places'),/(\\d+) of (\\d+) places are free/),live=/^Live/.test(text('#state'));
   await say('Bittensor has '+all+' places for subnets. '+(all-free)+' are taken. Once they run out, every new subnet pushes an old one out.');
   await point('#who');await say('First in line today is '+text('#who')+'. '+(live?'The browser just read that from the chain itself, through subnet 19.':'This is a saved reading of the chain.'));
-  await press('#play');await say('Now run the chain\\u2019s own formula 60 days ahead, with every price held still.');
-  await say('The name changes as newcomers lose their protection.');
-  await say('It\\u2019s a what-if. On past removals, it did no better than today\\u2019s order.');
+  await press('#play');await say('Now run the chain\\u2019s own formula 60 days ahead, with prices held still. The name changes.');
+  await say('It\\u2019s a what-if: on past removals, it did no better than today\\u2019s order.');
   await show('#one');const who=need(text('#needText'),/make (.+?) first in line/)[0];await point('#need');
   await say('How safe is one subnet? Selling worth '+text('#need')+', held down for '+need(text('#needText'),/held down for (\\d+ days?)/)[0]+', would put '+who+' first in line.',600);
   await show('#shove',90);const bar=$('#push'),slide=async(to,ms)=>{const from=+bar.value;await point(bar);await tween(ms,k=>{bar.value=from+(to-from)*k;bar.dispatchEvent(new (W().Event)('input',{bubbles:true}))})};
-  await slide(-1000,1800);await say('Or push it yourself. Sell, and it slides towards the exit.');
-  await slide(500,2200);await say('Buy, and it climbs away. This is the chain\\u2019s own arithmetic, if nobody else trades.');await slide(0,600);
+  await slide(-1000,1800);await say('Or push it yourself. Sell, and it slides towards the exit, if nobody else trades.');
+  await slide(0,600);
   $('#own').open=true;await sleep(300);await show('#own');await point('#tag');await say('A subnet team can put this live card on its own site with one line of code.');$('#own').open=false;
   await show('#mine');await press('#sample');await sleep(500);
   await say('Paste a wallet address to see which of its subnets are near the exit, and what each would pay out. This one is invented.');
   const iota=[...$('#pick').options].find(o=>/iota/i.test(o.text));$('#pick').value=iota.value;$('#pick').dispatchEvent(new (W().Event)('change',{bubbles:true}));await show('#views');
-  await point('#held');await say(text('#held')+' model portfolios on subnet 88 hold iota.');
-  await point('#expect');await say('Miners on subnet 30 expect its worst fall this month to be about '+need(text('#expect'),/([\\d.]+ ?%)/)[0]+'.');
-  if($('#buyers')){await show('#buyers');await point('#buy51');await say('Do real customers pay for the work? On subnet 51, renters were billed '+text('#buy51')+' of what its new tokens are worth.');
-    await point('#buy64');await say('On subnet 64 it is '+text('#buy64')+', at list prices and counting free use.')}
-  await show($('#costTitle'));const [rush]=need(text('#costText'),/the bill is about ([\\d,]+) TAO/),[days,slow]=need(text('#costText'),/Take (\\d+) and it is about (\\d+)/);
-  await say('Forcing the first removal would cost about '+rush+' TAO in a hurry. Over '+days+' days it is about '+slow+', if nobody else registers.',600);
+  await point('#held');await say(text('#held')+' model portfolios on subnet 88 hold iota. Miners on subnet 30 expect its worst fall this month to be about '+need(text('#expect'),/([\\d.]+ ?%)/)[0]+'.');
+  if($('#buyers')){await show('#buyers');await point('#buy51');await say('Do customers pay for the work? On subnet 51 they were billed '+text('#buy51')+' of what its new tokens are worth.');}
+  await show('#run',20);await say('If a removal were certain, should holders sell first or wait for the payout? '+text('#runTitle')+'.');
+  const crowd=$('#crowd');crowd.scrollIntoView({block:'center',behavior:'smooth'});await sleep(600);await point(crowd);await tween(2600,k=>{crowd.value=99*k;crowd.dispatchEvent(new (W().Event)('input',{bubbles:true}))});
+  await say(text('#runSay')+' We found nobody who had worked this out.');
   const [right,tried]=need(text('#pastTitle'),/(\\d+) out of (\\d+)/);await show($('#pastTitle'));
   await say('Is the rule right? We checked every removal since October 2025. It named the correct subnet '+right+' times out of '+tried+'.');
   await show('#sealText',20);const locked=button('#seals','Try it early'),ready=button('#seals','Open it');
   if(locked){await press(locked);await say('These are sealed price forecasts from subnet 123. The key to this one hasn\\u2019t been published yet.')}
-  await press(ready);await say('The key to this one has. The browser fetches it and unlocks the forecast by itself.',800);
+  await press(ready);await say('The key to this one has. The browser fetches it and unlocks the forecast by itself.',300);
   W().scrollTo(0,0);await turn(other);await press(button('#goal','$100M'));
   await say('The same question on Ethereum: what is the gentlest crash that breaks $100 million of loans?');
-  await press(button('#tries','Our best'));await say('You can try to beat this answer. On this saved record, the page proves that nothing smaller works.',800);
+  await press(button('#tries','Our best'));await say('You can try to beat this answer. On this saved record, the page proves that nothing smaller works.',300);
   const day=first.contentDocument.getElementById('day');day.value=0;day.dispatchEvent(new (first.contentWindow.Event)('input',{bubbles:true}));first.contentWindow.scrollTo(0,0);await turn(first);
-  await say('We don\\u2019t know yet if the sealed forecasts are any good. We will score them once, in January, and publish the result either way.');
-  await say('Liquidation Radar for Bittensor. One free page, no server.',800);
+  await say('Are the sealed forecasts any good? We will score them once, in January, and publish the result either way.');
+  await say('Liquidation Radar for Bittensor. One free page, no server.',300);
 }
 </script>`;
 const kinds = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.js': 'text/javascript' };
