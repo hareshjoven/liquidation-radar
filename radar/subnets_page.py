@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from radar import miners, subnet_feeds, subnets, timelock
+from radar import miners, rush_test, subnet_feeds, subnets, timelock
 from radar.substrate import URLS, Chain, twox
 
 HERE = Path(__file__).parent
@@ -87,6 +87,23 @@ def paid() -> dict | None:
     return {"text": text, "dots": dots}
 
 
+def stopped() -> dict | None:
+    """Whether the crowd at past removals stopped where the rush says. Nothing until the test in docs/RUSH_TEST.md has been scored."""
+    path = ROOT / "rush_test.json"
+    if not path.exists():
+        return None
+    t, count = json.loads(path.read_text()), lambda x: f"{x['near']} of {x['count']}"
+    fresh, way = t["fresh"], t["way"]
+    said = {True: "passed", False: "failed", None: "had too few cases to settle"}
+    text = (f"If holders know a removal is coming, older subnets should end with a price close to the payout. We noticed this in the first removals we read, wrote down a test, and only then read the rest. "
+            f"In {count(fresh)} new cases the payout was within 10% of the last price, and that {said[fresh['passes']]} the test. "
+            f"Thirty days before, the typical gap between payout and price was {np.expm1(way['gap_30']):.0%}. On the last day it was {np.expm1(way['gap_0']):.0%}. That {said[way['passes']]} the second test. ")
+    new = t["newer"]
+    if new["count"]:
+        text += f"The {new['count']} newer subnets have no brake, and theirs paid about {new['median']:.0%} of the last price."
+    return {"text": text, "good": fresh["passes"] and way["passes"], "lines": rush_test.lines()}
+
+
 def sealed(count: int = 6) -> dict | None:
     """A few of the latest sealed forecasts, spread over their opening times. Only distinct, valid ones among those already open."""
     files = sorted(miners.HOME.glob("*.json.gz"))
@@ -132,7 +149,7 @@ def build(saved: bool = False) -> None:
         data["cost"] |= {k: v for k, v in json.loads(checked.read_text()).items() if k in ("checked", "tried", "unknown")}
     page = (HERE / "subnets.html").read_text(encoding="utf8")
     style = re.search(r"<style>(.*?)</style>", (HERE / "dashboard.html").read_text(encoding="utf8"), re.S)[1]
-    text = json.dumps(data | {"past": past(), "paid": paid(), "sealed": sealed(), "beacon": miners.DRAND, "risk": subnet_feeds.RISK}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    text = json.dumps(data | {"past": past(), "paid": paid(), "stopped": stopped(), "sealed": sealed(), "beacon": miners.DRAND, "risk": subnet_feeds.RISK}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     r = data["record"]
     old = [i for i, b in enumerate(r["born"]) if r["block"] >= b + r["immunity"]]
     who = r["name"][min(old, key=lambda i: (r["slow"][i], r["born"][i], r["id"][i]))] if old else "Nobody"

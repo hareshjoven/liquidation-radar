@@ -34,7 +34,7 @@ def read() -> None:
     """The subnet's pool 1, 7 and 30 days before each removal: one request each, and one for block hashes."""
     kept, past = json.loads(STATES.read_text()) if STATES.exists() else {}, Past()
     for r in rows():
-        if name(r) in kept or r["newer"]:
+        if name(r) in kept:
             continue
         blocks = {d: r["removed"] - 1 - d * DAY for d in DAYS if r["removed"] - 1 - d * DAY > r["pool"]["born"]}
         got = past.pools(list(blocks.values()), r["netuid"])
@@ -59,6 +59,16 @@ def then(r: dict, state: dict, day: str, real: bool = True) -> float | None:
     if staked <= basket:
         return None
     return ahead(state, basket, staked) / price
+
+
+def lines() -> list[dict]:
+    """For the page: each removal's payout against the price 30, 7 and 1 days before, and what was really paid against the last price."""
+    states, out = json.loads(STATES.read_text()), []
+    for r in rows():
+        if level(r):
+            s = states.get(name(r), {})
+            out.append({"id": r["netuid"], "newer": r["newer"], "at": [round(x, 4) if x else None for x in [*(then(r, s[d], d) if d in s else None for d in ("30", "7", "1")), level(r)]]})
+    return out
 
 
 def way(group: list[dict], states: dict) -> dict:
