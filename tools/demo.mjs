@@ -47,14 +47,14 @@ async function film(){
   await show('#rule',20);const law=k=>button('.rules',['Older rule','Newer rule','Our rule'][k]);await press(law(0));
   await say('Could a better payout rule stop that? The older of Bittensor\\u2019s two pays people for buying just before a removal, in '+need(text('#ruleSay'),/In (\\d+) subnets/)[0]+' subnets.');
   await press(law(1));await say('The newer one makes holders race to sell in every subnet. We proved that no rule which looks only at the pool can avoid both.');
-  await press(law(2));await say('Our rule undoes the last two weeks of buying before it pays. On its own, buying late never pays off, and '+need(text('#ruleSay'),/holders in (\\d+) subnets/)[0]+' subnets have neither problem.');
-  const [right,tried]=need(text('#pastTitle'),/(\\d+) out of (\\d+)/);await show($('#pastTitle'));
+  await press(law(2));await say('Our rule undoes the last two weeks of buying before it pays. In '+need(text('#ruleSay'),/holders in (\\d+) subnets/)[0]+' subnets, that leaves neither problem.');
+  await show('#pastTitle');const [right,tried]=need(text('#pastTitle'),/(\\d+) out of (\\d+)/);
   await say('Is the rule right? It named the correct subnet in '+right+' of '+tried+' removals since October 2025.');
   await show('#sealText',20);const locked=button('#seals','Try it early'),ready=button('#seals','Open it');
   if(locked){await press(locked);await say('These are sealed price forecasts from subnet 123. The key to this one hasn\\u2019t been published yet.')}
-  await press(ready);await say('The key to this one has. The browser fetches it and unlocks the forecast by itself.',300);
+  await press(ready);await say('The key to this one has. The browser fetches it and opens the forecast.',300);
   W().scrollTo(0,0);await turn(other);await press(button('#goal','$100M'));await press(button('#tries','Our best'));
-  await say('The same question on Ethereum: what is the gentlest crash that breaks $100 million of loans? Try to beat our answer.');
+  await say('The same question on Ethereum: the gentlest crash that breaks $100 million of loans. Can you beat ours?');
   const day=first.contentDocument.getElementById('day');day.value=0;day.dispatchEvent(new (first.contentWindow.Event)('input',{bubbles:true}));first.contentWindow.scrollTo(0,0);await turn(first);
 
   await say('Liquidation Radar for Bittensor. One free page, no server.',300);
