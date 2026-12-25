@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from radar import miners, rush_test, subnet_feeds, subnets, timelock
+from radar import lending, miners, rush_test, subnet_feeds, subnets, timelock
 from radar.substrate import URLS, Chain, twox
 
 HERE = Path(__file__).parent
@@ -32,7 +32,7 @@ def keys(chain: Chain) -> dict:
     maps = {name: chain._prefix(P, item) for name, item in MAPS.items()} | {"quote": chain._prefix("Swap", "SwapBalancer")}
     ones = {name: chain._prefix(P, item) for name, item in ONES.items()} | {"lastBlock": chain._prefix(P, "LastRateLimitedBlock") + "02"}
     usual = int.from_bytes(chain.meta.storage[P, "EMAPriceHalvingBlocks"]["default"], "little")
-    return {"maps": maps, "ones": ones, "halving": usual,
+    return {"maps": maps, "ones": ones, "halving": usual, "loans": lending.KEYS,
             "mix": {"quote": [twox(k, 64).hex() for k in ids], "who": [hashlib.blake2b(k, digest_size=16).digest().hex() for k in ids]}}
 
 
@@ -47,7 +47,7 @@ def record(net: subnets.Network) -> dict:
     return {"block": net.block, "time": int(time.time()), "id": whole(net.netuid), "name": net.name, "tao": r(net.tao), "alpha": r(net.alpha), "held": r(net.held), "basket": r(net.basket),
             "protocol": r(net.protocol), "quote": r(net.quote, 15), "slow": r(net.slow, 12), "born": whole(net.born), "started": whole(net.started),
             "halving": whole(net.halving), "limit": net.limit, "immunity": net.immunity, "gap": net.gap, "last": net.last_lock, "lastBlock": net.last_lock_block,
-            "fall": net.lock_fall, "min": net.min_lock, "weight": net.weight, "fresh": net.fresh_from, "dollar": net.dollar}
+            "fall": net.lock_fall, "min": net.min_lock, "weight": net.weight, "fresh": net.fresh_from, "dollar": net.dollar, "loans": net.loans}
 
 
 def past() -> dict | None:
@@ -143,7 +143,7 @@ def build(saved: bool = False) -> None:
                 "cost": {"block": net.block, "count": free + 1, "plans": [{"days": float(d), "total": round(p[0], 1), "when": p[1]} for d, p in zip(days, plans) if p]}}
         data["feeds"] = subnet_feeds.read(net.block)
         path.write_text(json.dumps(data))
-        (ROOT / "raw.json").write_text(json.dumps({"block": net.block, "changes": raw(chain, k)}))
+        (ROOT / "raw.json").write_text(json.dumps({"block": net.block, "changes": raw(chain, k), "loans": lending.raw(chain)}))
     checked = ROOT / "lock.json"
     if checked.exists():
         data["cost"] |= {k: v for k, v in json.loads(checked.read_text()).items() if k in ("checked", "tried", "unknown")}

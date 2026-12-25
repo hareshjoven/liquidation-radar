@@ -219,16 +219,35 @@ class Chain:
         data = bytes.fromhex(raw[2:]) if raw else entry["default"]
         return None if data is None else self.meta.decode(entry["value"], Bytes(data))
 
+    def keys(self, prefix: str) -> list[str]:
+        out, start = [], None
+        while True:
+            page = self.ask("state_getKeysPaged", prefix, 1000, start, self.hash)
+            out += page
+            if len(page) < 1000:
+                return out
+            start = page[-1]
+
+    def rows(self, items: list[tuple[str, str]], numbers: range) -> list[dict]:
+        """The rows of several maps for these subnet numbers, all in one request."""
+        want = {}
+        for i, (pallet, item) in enumerate(items):
+            hashers = self.meta.storage[pallet, item]["hashers"]
+            if len(hashers) != 1:
+                raise ValueError(f"{item} has more than one key")
+            for n in numbers:
+                want[self._prefix(pallet, item) + HASHERS[hashers[0]][0](n.to_bytes(2, "little")).hex()] = i, n
+        out = [{} for _ in items]
+        for key, raw in self.ask("state_queryStorageAt", list(want), self.hash)[0]["changes"]:
+            if raw:
+                i, n = want[key]
+                out[i][n] = self.meta.decode(self.meta.storage[items[i]]["value"], Bytes(bytes.fromhex(raw[2:])))
+        return out
+
     def table(self, pallet: str, item: str) -> dict:
         """Every stored row of a map. Rows still at their default are absent."""
         entry, prefix = self.meta.storage[pallet, item], self._prefix(pallet, item)
-        keys, start = [], None
-        while True:
-            page = self.ask("state_getKeysPaged", prefix, 1000, start, self.hash)
-            keys += page
-            if len(page) < 1000:
-                break
-            start = page[-1]
+        keys = self.keys(prefix)
         kinds = [entry["key"]] if len(entry["hashers"]) == 1 else self.meta.types[entry["key"]][2]
         out = {}
         for a in range(0, len(keys), 500):

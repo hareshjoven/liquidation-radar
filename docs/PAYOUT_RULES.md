@@ -96,27 +96,36 @@ holder's balance changes, so nothing runs in the background. Tokens above the lo
 
 ## Measured
 
-On today's subnets, with each pool's own weights, the validators' shared funds and the chain's own tokens included (block 9,798,240, 25 December 2026):
+On today's subnets, with each pool's own weights, the validators' shared funds and the chain's own tokens included, and with every open loan settled as the chain settles it (block 9,799,732,
+25 December 2026):
 
 | Rule | Buying just before pays off | Holders would race to sell | Neither | Furthest a race goes |
 | --- | --- | --- | --- | --- |
-| Older: share it among holders | 47 | 92 | 0 | 49% sold |
+| Older: share it among holders | 45 | 94 | 0 | 50% sold |
 | Newer: count the pool's tokens too | 0 | 139 | 0 | never stops |
-| Ours: undo late buying first | 0 | 92 | 47 | 49% sold |
+| Ours: undo late buying first | 0 | 94 | 45 | 50% sold |
 
 The proof says that such a rule must fail somewhere, not that it fails on every subnet. On today's 139, each of the chain's rules has exactly one of the two problems on every subnet.
 
-The first column is about somebody who arrives with nothing. Somebody who already owns all of the shared funds in a subnet could profit in 62 subnets under the older rule. Under the newer
-rule and ours it is none, whatever part of the older tokens and of the shared funds they own. For the newer rule that depends on pool weights being
-almost exactly equal, as they are today: with a weight of three quarters on TAO, a large holder could profit there too.
+The first column is about somebody who arrives with nothing. Somebody who already owns all of the shared funds in a subnet could profit in 60 subnets under the older rule. Under ours it is
+none, whatever part of the older tokens and of the shared funds they own. Under the newer rule it is none for somebody who owns up to three quarters of the older tokens and all of the
+shared funds. Somebody who owned all of both could profit in 18 subnets. The cause is the shorts in them: what a short pays at a removal doesn't grow when somebody buys, and a buyer gets a larger share of it. With no
+loans the newer rule gives nobody a profit either, but that depends on pool weights being almost exactly equal, as they are today: with a weight of three
+quarters on TAO, a large holder could profit there too.
 
 In the 35 subnets that are under the newer
-rule, holders together would be paid 14,784 TAO. Under the older rule, or ours, it would be 28,002 TAO. The row for our rule assumes that nobody bought in
+rule, holders together would be paid 15,170 TAO. Under the older rule, or ours, it would be 28,759 TAO. The row for our rule assumes that nobody bought in
 the last week, because we don't know who did.
 
 **One more step the chain could take.** All three rules give the chain's own tokens in a subnet a share like everybody else's. Those tokens have nobody to race and nobody to reward. If our
-rule left them out, 85 subnets would still have a race instead of 92, and 54 would have neither problem. Buying late would still never pay, by the same proof. Across all
-139 subnets that share is 273,367 of the 1,789,489 TAO that would be left after the shared funds are sold, or 15%.
+rule left them out, 85 subnets would still have a race instead of 94, and 54 would have neither problem. Buying late would still never pay, by the same proof. Across all
+139 subnets that share is 263,883 of the 1,793,744 TAO that would be shared out, or 15%.
+
+**Loans.** Since December 2026 people can borrow against a subnet on Bittensor itself. At a removal, shorts pay for the alpha they owe and longs return their TAO and then share the payout. `radar/lending.py`
+reads the loans. Earlier versions of this page left them out, so their figures differ a little. Our proof still covers buying tokens when others have loans open, because everybody else's payout,
+including a long's, can only rise with what is left in the pool. It does not cover somebody who also opens a loan just before the removal. A short pays by a slow average price, not today's, and never more than it holds. Where the price stands
+above that average, a short opened minutes before a removal could pay. On this reading that is so in 19 subnets, for about 37 TAO in total and at most 16 in one, and in none of the ten next in line. It is the chain's
+lending rule that allows this, whichever payout rule is used.
 
 ## What it leaves out
 

@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from radar import payout_rules, subnets
+from radar.deck import network
 
 PAGE, CHAIN = Path("dashboard/subnets.html"), Path("tests/fixtures/subnets.json.gz")
 BLOCKS = [0, 3600, 50_400, 216_000, 432_000]
@@ -58,9 +59,7 @@ class Page(unittest.TestCase):
         more = {"push": cls.pushes, "climb": cls.climbs, "blocks": BLOCKS, "addresses": [address(k) for k in KEYS] + WRONG, "stakes": [stake_list(r) for r in STAKES], "sold": cls.sold}
         run = subprocess.run(["node", "tests/subnet_math.js", str(PAGE)], input=json.dumps(saved["raw"] | more), capture_output=True, encoding="utf8", check=True)
         cls.page, cls.rec = json.loads(run.stdout), saved["record"]
-        r, a = cls.rec, lambda x: np.array([np.nan if v is None else v for v in x], float)
-        cls.net = subnets.Network(r["block"], r["limit"], r["immunity"], r["gap"], r["last"], r["lastBlock"], r["fall"], r["min"], r["weight"], r["fresh"], a(r["id"]).astype(int), r["name"],
-                                  a(r["tao"]), a(r["alpha"]), a(r["held"]), a(r["basket"]), a(r["protocol"]), a(r["quote"]), a(r["slow"]), a(r["born"]), a(r["started"]), a(r["halving"]), r["dollar"])
+        cls.net = network(cls.rec)
 
     def test_the_page_script_is_valid(self):
         for script in re.findall(r"<script>(.*?)</script>", PAGE.read_text("utf8"), re.S):
@@ -69,11 +68,14 @@ class Page(unittest.TestCase):
 
     def test_the_browser_decodes_the_chain_as_python_does(self):
         for k, v in self.rec.items():
-            if k in ("time", "name", "id"):
+            if k in ("time", "name", "id", "loans"):
                 continue
             np.testing.assert_allclose(np.array(self.page["s"][k], float), np.array(v, float), rtol=1e-6, atol=1e-9, err_msg=k)
         self.assertEqual(self.page["s"]["id"], self.rec["id"])
         self.assertEqual(self.page["s"]["name"], self.rec["name"])
+        got = {n: r | {"short": sorted(r["short"]), "long": sorted(r["long"])} for n, r in self.page["s"]["loans"].items()}
+        self.assertEqual(got, self.rec["loans"])
+        self.assertGreater(sum(len(r["short"]) + len(r["long"]) for r in got.values()), 20)
 
     def test_the_browser_gets_the_same_answers(self):
         n, p = self.net, self.page
@@ -136,9 +138,7 @@ class Page(unittest.TestCase):
 class Card(unittest.TestCase):
     def test_the_card_for_other_sites(self):
         rec = json.loads(PAGE.read_text(encoding="utf8").split('id="data">')[1].split("</script>")[0])["record"]
-        a = lambda x: np.array([np.nan if v is None else v for v in x], float)
-        net = subnets.Network(rec["block"], rec["limit"], rec["immunity"], rec["gap"], rec["last"], rec["lastBlock"], rec["fall"], rec["min"], rec["weight"], rec["fresh"], a(rec["id"]).astype(int), rec["name"],
-                              a(rec["tao"]), a(rec["alpha"]), a(rec["held"]), a(rec["basket"]), a(rec["protocol"]), a(rec["quote"]), a(rec["slow"]), a(rec["born"]), a(rec["started"]), a(rec["halving"]), rec["dollar"])
+        net = network(rec)
         line = [int(i) for i in subnets.queue(net, net.block, subnets.ahead(net, 0))]
         safe = next(i for i in range(net.count) if i not in line)
         nasty = '</b><img src=x onerror=alert(1)>"\''

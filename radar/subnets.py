@@ -6,10 +6,11 @@ network, the lowest slow price, and no newcomer's protection. Each is computed h
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
+from radar import lending
 from radar.substrate import Bytes, Chain
 
 TAO = 1e9
@@ -50,6 +51,10 @@ class Network:
     started: np.ndarray     # block of the start call, nan if it never came
     halving: np.ndarray
     dollar: float = 0.0
+    dues: np.ndarray | float = 0.0             # TAO the shorts pay into the pot at a removal
+    lifted: np.ndarray | float = 0.0           # alpha the longs took out of the pool, which newer subnets count back
+    longs: dict = field(default_factory=dict)  # for each place in these arrays: [TAO taken out, alpha locked] of its longs, the riskiest first
+    loans: dict = field(default_factory=dict)  # every open loan by subnet, as lending.decode gives it
 
     @property
     def weight_log(self) -> float:
@@ -76,17 +81,16 @@ def read(chain: Chain) -> Network:
     value = lambda item: chain.value(PALLET, item)
     table = lambda item: chain.table(PALLET, item)
     default = lambda item: chain.meta.decode(chain.meta.storage[PALLET, item]["value"], Bytes(chain.meta.storage[PALLET, item]["default"]))
-    added, tao, alpha = table("NetworksAdded"), table("SubnetTAO"), table("SubnetAlphaIn")
-    held, basket = table("TotalAlphaStaked"), table("SubnetBasketLiveAlpha")
-    protocol, slow, born, first = table("SubnetProtocolAlpha"), table("SubnetMovingPrice"), table("NetworkRegisteredAt"), table("FirstEmissionBlockNumber")
-    halving, who, pools = table("EMAPriceHalvingBlocks"), table("SubnetIdentitiesV3"), chain.table("Swap", "SwapBalancer")
-    kind, usual = table("SubnetMechanism"), default("EMAPriceHalvingBlocks")
+    added, usual = table("NetworksAdded"), default("EMAPriceHalvingBlocks")
+    maps = ("SubnetTAO", "SubnetAlphaIn", "TotalAlphaStaked", "SubnetBasketLiveAlpha", "SubnetProtocolAlpha", "SubnetMovingPrice", "NetworkRegisteredAt",
+            "FirstEmissionBlockNumber", "EMAPriceHalvingBlocks", "SubnetIdentitiesV3", "SubnetMechanism")
+    tao, alpha, held, basket, protocol, slow, born, first, halving, who, kind, pools = chain.rows([(PALLET, m) for m in maps] + [("Swap", "SwapBalancer")], sorted(added))
     ids = sorted(n for n, on in added.items() if on and n)
     if any(kind.get(n) != 1 for n in ids):
         raise ValueError("a subnet without a market price is not covered")
     row = lambda t, scale=1.0, empty=0: np.array([t.get(n, empty) or empty for n in ids], float) / scale
     price = value("TaoUsdPrice") or {}
-    return Network(
+    return lending.attach(Network(
         block=chain.block, limit=value("SubnetLimit"), immunity=value("NetworkImmunityPeriod"), gap=value("NetworkRateLimit"),
         last_lock=value("NetworkLastLockCost") / TAO, last_lock_block=chain.value(PALLET, "LastRateLimitedBlock", bytes([2])), lock_fall=int(value("NetworkLockReductionInterval") * reward(value("TotalIssuance") / TAO)),
         min_lock=value("NetworkMinLockCost") / TAO, weight=fixed(value("SubnetMovingAlpha")), fresh_from=value("TaoInRefundDeploymentBlock"),
@@ -95,7 +99,7 @@ def read(chain: Chain) -> Network:
         quote=np.array([pools[n]["quote"] if n in pools else 5 * 10**17 for n in ids], float) / 1e18,
         slow=np.array([fixed(slow.get(n, 0)) for n in ids]), born=row(born),
         started=np.array([first[n] - 1 if first.get(n) else np.nan for n in ids], float), halving=row(halving, empty=usual),
-        dollar=(price.get("accepted") or 0) / TAO)
+        dollar=(price.get("accepted") or 0) / TAO), lending.decode(lending.raw(chain)))
 
 
 def queue(net: Network, at: int | None = None, slow: np.ndarray | None = None) -> np.ndarray:
@@ -177,11 +181,20 @@ def climb(net: Network, i: int, places: int, blocks: float) -> float:
 def payout(net: Network, sold: float | np.ndarray = 0.0) -> np.ndarray:
     """TAO paid for each alpha if the subnet were removed now, or zero where nobody holds any. The chain sells the shared funds' alpha into the pool first.
 
-    `sold` is alpha that other holders have sold into the pool just before."""
+    `sold` is alpha that other holders have sold into the pool just before. Open loans are settled as the chain does it: shorts pay what they owe
+    into the pot, and a long's locked alpha gets an equal share of a pot that has the TAO it took back in it, less that TAO. A long that took more
+    than its share gets nothing more and counts for nothing."""
     alpha = net.alpha + net.basket + sold
     tao = net.tao * np.divide(net.alpha, alpha, out=np.ones_like(alpha), where=alpha > 0) ** ((1 - net.quote) / net.quote)
-    shares = net.held - net.basket - sold + net.protocol + np.where(net.born > net.fresh_from, alpha, 0)
-    return np.divide(tao, shares, out=np.zeros_like(tao), where=net.held - net.basket > sold)
+    pot, shares = tao + net.dues, net.held - net.basket - sold + net.protocol + np.where(net.born > net.fresh_from, alpha + net.lifted, 0)
+    paid = np.divide(pot, shares, out=np.zeros_like(pot), where=net.held - net.basket > sold)
+    for i, owed in net.longs.items():
+        took, locked = np.array(owed).T
+        rest = lambda x: np.append(x[::-1].cumsum()[::-1], 0)  # over the longs that are left when the riskiest have dropped out
+        each = (pot[..., i, None] + rest(took)) / np.maximum(shares[..., i, None] + rest(locked), 1e-300)
+        fine = np.concatenate([each[..., :-1] * locked >= took, np.ones_like(each[..., :1], bool)], -1).argmax(-1)
+        paid[..., i] = np.where(paid[..., i] > 0, np.take_along_axis(each, fine[..., None], -1)[..., 0], 0)
+    return paid
 
 
 def rush(net: Network, i: int) -> float:

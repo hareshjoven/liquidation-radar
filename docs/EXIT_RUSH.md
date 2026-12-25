@@ -27,8 +27,7 @@ Here `H−s+P+C` is `H+P+A+B`, whatever `s` is. As `s` is at most `H`, that is a
 sell before or after.
 
 This isn't only true of small sales. A holder who sells `d` tokens at once can't push `s+d` above `H`, so each brings at least `T·A / ((A+s)·(A+H))`, and
-`stay(s)` is never more than that. The two are equal in one case: the last holder sells everything left, and `B` and `P` are zero. In the 35 newer subnets
-of the reading below, a holder of any size gets at least 15% more by selling than by waiting.
+`stay(s)` is never more than that. The two are equal in one case: the last holder sells everything left, and `B` and `P` are zero. This is for a subnet with no open loans.
 
 ## Older subnets: a brake
 
@@ -70,8 +69,9 @@ newcomer must pay to register.
 
 ## Measured
 
-On 25 December 2026, with each pool's own weights instead of equal ones: 139 trading subnets. In all 35 newer ones selling next beats waiting at every
-point. Of the 104 older ones, a rush never starts in 43, and in the other 61 it stops before 49% of holders' tokens are sold.
+On 25 December 2026 (block 9,799,732), with each pool's own weights instead of equal ones and open loans settled first: 139 trading subnets. In 34 of the 35 newer ones selling next beats waiting at every
+point. The exception is Honmono, where a rush would stop once 95% are sold. Its shorts owe about 40 TAO to a pool of 326, and that debt doesn't shrink as holders sell, so the last few would do better to wait. Without loans it would be all 35, as proved above.
+Of the 104 older ones, a rush never starts in 42, and in the other 62 it stops by the time 50% of holders' tokens are sold.
 For 8 subnets, all newer ones, the rush alone would put them first in line within a week.
 
 ## What it leaves out

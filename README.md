@@ -22,12 +22,14 @@ Other tools list the subnets most at risk today. This page adds what we could no
 - **Push it yourself.** Drag a slider to buy or sell any subnet's token and watch its place in line move, with the cost in TAO and dollars. It uses
   the pool's own pricing rule, and says how little buying would lift a subnet past the next one.
 - **The payout against the price.** What each token would be paid if its subnet were removed now, next to what it trades for.
-- **A rush for the exit.** If a removal were certain, would holders do better by leaving or by waiting? In every subnet registered since June 2026,
-  leaving first always pays more, for a stake of any size. Older ones have a brake. For some, the rush alone would put
+- **A rush for the exit.** If a removal were certain, would holders do better by leaving or by waiting? In nearly every subnet registered since June 2026,
+  leaving first always pays more, down to the last token. Older ones have a brake. For some, the rush alone would put
   them first in line: the fear feeds itself. We found nobody who had worked this out; [the proof](docs/EXIT_RUSH.md) is one page.
 - **Why no simple payout rule can fix that.** The chain has used two rules. One rewards people who buy just before a removal, the other makes holders race
   to sell. We [proved](docs/PAYOUT_RULES.md) that no rule which looks only at the pool can avoid both, and give one that undoes
   the last week's buying first and does better than both. Switch between the three on the page and watch every subnet cross the line.
+- **Who has borrowed against each subnet.** Since December 2026 Bittensor has shorts and longs of its own. The page shows them as a share of each pool and settles them before
+  it works out a payout, as the chain does. Leaving them out gives a payout that is more than 1% off in 38 of today's subnets.
 - **The earliest possible date, and what it would cost.** The cheapest way to fill the free places and trigger the first removal, solved by working
   backwards over price and time.
 - **A card for a subnet's own site.** Any subnet's place in line as a small live card. Copy one line of code from the page. The visitor's browser reads the chain, so it needs no key and
@@ -131,6 +133,8 @@ from the page itself (needs Edge or Chrome, and ffmpeg).
 | --- | --- |
 | `radar/substrate.py` | Reads Bittensor storage and decodes it by the types the chain publishes |
 | `radar/subnets.py` | The removal queue, slow price, selling needed, payout and registration cost |
+| `radar/lending.py` | Bittensor's own shorts and longs, and what they settle for at a removal |
+| `radar/payout_rules.py` | The two payout rules the chain has used, and ours |
 | `radar/evidence.py`, `evidence/` | The forecast logs, the exact code writing them, and a check that neither was changed |
 | `radar/timelock.py`, `radar/opener.js` | Opens drand-sealed files, in Python and in the browser |
 | `radar/miners.py`, `radar/miners_score.py` | The hourly log of subnet 123's forecasts and its one-time test |
