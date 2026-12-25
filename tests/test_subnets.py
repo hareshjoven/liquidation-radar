@@ -142,6 +142,21 @@ class Rules(unittest.TestCase):
                 if abs(share - stop) > 1e-6:
                     self.assertEqual(more, share < stop)
 
+    def test_when_a_rush_starts_and_never_stops_at_any_weights(self):
+        rng, seen = random.Random(7), set()
+        for _ in range(500):
+            net = network(tao=np.full(4, 1000.0), alpha=np.full(4, rng.uniform(1e3, 1e6)), held=np.full(4, rng.uniform(1e3, 3e6)), basket=np.full(4, rng.choice((0, rng.uniform(0, 900)))),
+                          protocol=np.full(4, rng.choice((0, rng.uniform(0, 1e5)))), quote=np.full(4, rng.uniform(0.3, 0.7)))
+            pool, funds, held, chain, r = net.alpha[0], net.basket[0], net.held[0] - net.basket[0], net.protocol[0], (1 - net.quote[0]) / net.quote[0]
+            never = r * (1 + funds / (pool + held)) ** r * (1 + (chain + funds) / (pool + held))
+            starts = r * (1 + funds / pool) ** r * (held + chain) / pool
+            if abs(never - 1) > 1e-6:
+                self.assertEqual(subnets.rush(net, 2) == 1, never > 1)
+            if abs(starts - 1) > 1e-6:
+                self.assertEqual(subnets.rush(net, 0) > 0, starts > 1)
+            seen |= {("never", never > 1), ("starts", starts > 1)}
+        self.assertEqual(len(seen), 4)
+
     def test_payout_known_before_subnet_57_was_removed(self):
         early = {"tao": 1107842496834, "alpha": 587525239745329, "protocol": 70615680938887, "born": 8057320, "newer": 8334450, "quote": 0.5, "more": [0, 0, 0]}
         paid = 0.0015537519679697967  # what every holder but the owner got for one alpha

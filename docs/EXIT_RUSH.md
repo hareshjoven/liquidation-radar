@@ -30,9 +30,25 @@ others do, down to the last token.
 Here `sell(s) / stay(s) = (A+s+B)·(H−s+P) / (A+s)²`. Both `(A+s+B)/(A+s)` and `(H−s+P)/(A+s)` fall as `s` grows, so the ratio crosses 1 at most once. A
 rush stops there. With no shared funds and no chain tokens that point is `s = (H−A)/2`. If holders have fewer tokens than the pool, it never starts.
 
+## Any weights
+
+Most pools are close to equal weights but not exactly there. Call the token's weight divided by TAO's `r`, so equal weights mean `r = 1`. The pool then
+holds `T·(A/(A+s))^r` TAO after a sale, a seller gets `r` times that divided by `A+s`, and
+
+`sell(s) / stay(s) = r · ((A+s+B)/(A+s))^r · (H−s+P+C)/(A+s)`.
+
+For a newer subnet `H−s+P+C` is still `H+P+A+B`. So in both kinds every factor stays level or falls as `s` grows, and there is at most one stopping point
+whatever the weights are. Putting in `s = H` says exactly when there is none. In a newer subnet a rush never stops if
+
+`r · (1 + B/(A+H))^r · (1 + (P+B)/(A+H)) ≥ 1`,
+
+which always holds when the token weighs at least as much as TAO. With a lighter token and `B = P = 0` it stops at `s = r·(A+H) − A`, close
+to the end when the weights are nearly equal. In an older one, `s = 0` says when a rush
+starts at all: when `r · (1 + B/A)^r · (H+P)/A > 1`.
+
 ## What a rush does to holders as a group
 
-Without shared funds or chain tokens (`B = P = 0`), nothing. In a newer subnet sellers get `T·s/(A+s)` and the rest get `T·A/(A+s)·(H−s)/(H+A)`, which
+With equal weights and no shared funds or chain tokens (`B = P = 0`), nothing. In a newer subnet sellers get `T·s/(A+s)` and the rest get `T·A/(A+s)·(H−s)/(H+A)`, which
 always add up to `T·H/(H+A)`. In an older one they always add up to `T`. A rush only moves TAO from those who wait to those who leave first.
 
 With shared funds it does change the total. The funds' tokens are sold last, so whoever leaves first also leaves them a worse price. On the reading below,
@@ -53,4 +69,4 @@ For 8 subnets, all newer ones, the rush alone would put them first in line withi
 ## What it leaves out
 
 Fees, new buyers, and any doubt about whether the removal happens at all. It is not a reason to sell: a subnet is removed only when it is first in line
-and a newcomer needs its place. The proof above is for equal weights. For other weights the page and the tests compute the answer number by number.
+and a newcomer needs its place.
