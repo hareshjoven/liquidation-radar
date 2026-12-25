@@ -65,7 +65,9 @@ class Nearest(unittest.TestCase):
         weights, debt, history = world(2)
         for row in nearest.study(weights, debt, history, [debt.sum() * f for f in (0.02, 0.1, 0.3)]):
             self.assertGreaterEqual(row["debt"], row["target"])
-            self.assertAlmostEqual(row["distance"], row["second_search"], delta=0.02 * row["distance"])
+            self.assertLessEqual(row["distance"], row["search"])
+            self.assertLessEqual(row["floor"], row["distance"])
+            self.assertGreater(row["floor"], row["distance"] * 0.985)
 
     def test_finds_rises_when_only_short_borrowers_exist(self):
         weights = np.zeros((1, 8))

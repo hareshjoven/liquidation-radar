@@ -17,7 +17,7 @@ import numba
 import pandas as pd
 from scipy.stats import qmc, norm
 
-from . import pools, prob, score
+from . import must, pools, prob, score
 from .book import Book
 from .comet import MARKETS
 from .hourly import FACTORS, FORWARD, HORIZONS, leaders
@@ -108,17 +108,21 @@ def study(weights: np.ndarray, debt: np.ndarray, history: np.ndarray, targets=TA
     length = lambda m: float(np.sqrt(m @ inverse @ m))
     out = []
     for target in targets:
-        far, move = search(weights, debt, root, target)
-        again, _ = search(weights, debt, root, target, seed=1)
-        if not np.isfinite(far):
+        found, move = search(weights, debt, root, target)
+        if not np.isfinite(found):
             continue
-        far, move = (far, move) if far <= again else search(weights, debt, root, target, seed=1)
+        far = found
+        for eps in (5e-5, 1e-3, 1e-2):
+            far, move, low, branches = must.pin(weights, debt, root, target, far, move, FLOOR, eps)
+            if low:
+                break
         # A hair past the edge, so rounding cannot leave the last position just above its line.
         price = np.append(1 + move * (1 + 1e-9), 1.0)
         hit = weights @ price < 0
         joint = along(weights, debt, -np.ones(len(move)), target)
         toward = history @ inverse @ move / far
-        out.append({"target": target, "distance": far, "second_search": again, "floor": floor(weights, debt, cover, target), "move": dict(zip(NAMES, move.tolist())),
+        out.append({"target": target, "distance": far, "search": found, "floor": max(low, floor(weights, debt, cover, target)), "branches": branches,
+                    "move": dict(zip(NAMES, move.tolist())),
                     "debt": float(debt[hit].sum()), "count": int(hit.sum()), "largest": float(debt[hit].max()),
                     "seen": float((toward >= far).mean()),
                     "joint_fall": joint if np.isfinite(joint) else None,

@@ -84,8 +84,9 @@ gets its number and most pay about 20 blocks before that. The formula didn't cha
 - **Every borrower, every hour.** The radar rebuilds all positions on Aave v3 core and six Compound v3 markets from chain state. The debt it finds
   is checked against each market's own total, and every hourly record stores the gap.
 - **The gentlest crash.** Pick an amount of debt and the page finds the least unusual one-day move across all collateral that pushes that much past
-  its limit. You can then try to beat it by hand. A formula also gives a size below which no crash can work. In the current record it proves
-  our answers for $10M to $100M cannot be beaten, and puts the $250M and $500M answers within 2% of the best possible.
+  its limit. You can then try to beat it by hand. You won't: for all six amounts, $10M to $500M, the radar also proves that not even a crash
+  0.01% smaller would do. It works out which borrowers would have to fail and shows that no smaller move can break them all.
+  [How the proof works](docs/WHO_MUST_FAIL.md).
 - **Real crash days, replayed.** Three days from the past year, with every position frozen the evening before and every real liquidation marked.
 - **Odds with a paper trail.** Each hour's odds are written down before the outcome is known, in a chain of hashes that shows any
   later edit. The log and the code that writes it are in [`evidence/`](evidence). The chain proves the order; only publishing it proves the date.
@@ -156,6 +157,7 @@ from the page itself (needs Edge or Chrome, and ffmpeg).
 | `radar/aave_v3.py`, `radar/comet.py`, `radar/book.py` | The borrower census |
 | `radar/pools.py`, `radar/forecast.py`, `radar/prob.py` | Prices from on-chain pools, 4,000 simulated paths, odds per position |
 | `radar/nearest.py` | The gentlest crash |
+| `radar/must.py` | The proof that nothing gentler exists |
 | `radar/race.py`, `radar/race_fit.py` | The race between the price and the owner |
 | `radar/hourly.py`, `radar/score.py` | The hourly log and its scoring |
 
