@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from radar import subnets
+from radar import payout_rules, subnets
 
 PAGE, CHAIN = Path("dashboard/subnets.html"), Path("tests/fixtures/subnets.json.gz")
 BLOCKS = [0, 3600, 50_400, 216_000, 432_000]
@@ -83,6 +83,9 @@ class Page(unittest.TestCase):
         for i, got in enumerate(p["rush"]):
             if got is not None:
                 self.assertAlmostEqual(got, subnets.rush(n, i), places=6)
+        for got, rules in zip(p["lure"], (payout_rules.older(n), payout_rules.newer(n))):
+            want = n.price / subnets.payout(rules)
+            np.testing.assert_allclose([v for v in got if v is not None], [w for v, w in zip(got, want) if v is not None], rtol=1e-6)
         self.assertEqual(p["soonest"], subnets.soonest(n))
         for k, b in enumerate(BLOCKS):
             self.assertAlmostEqual(p["lock"][k], subnets.lock_cost(n, b), places=5)
