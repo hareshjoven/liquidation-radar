@@ -83,7 +83,7 @@ def build() -> None:
     body = "".join(f'<section class="slide">{s}<div class="foot"><span>Liquidation Radar</span><span>{k + 1}</span></div></section>' for k, s in enumerate(pages))
     font = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=block">'
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(f'<!doctype html><html lang="en"><meta charset="utf-8"><title>Liquidation Radar deck</title>{font}<style>{style}{CSS}</style><body>{body}</body></html>', encoding="utf8")
+    OUT.write_text(f'<!doctype html><html lang="en"><meta charset="utf-8"><title>Liquidation Radar deck</title>{font}<style>{style}{CSS}</style><body>{body}</body></html>', encoding="utf8", newline="\n")
     print(f"{OUT}: {len(pages)} slides")
 
 

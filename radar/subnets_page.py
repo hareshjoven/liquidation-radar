@@ -116,7 +116,7 @@ def build(saved: bool = False) -> None:
     page = (HERE / "subnets.html").read_text(encoding="utf8")
     style = re.search(r"<style>(.*?)</style>", (HERE / "dashboard.html").read_text(encoding="utf8"), re.S)[1]
     text = json.dumps(data | {"past": past(), "sealed": sealed(), "beacon": miners.DRAND, "risk": subnet_feeds.RISK}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    OUT.write_text(page.replace("/*STYLE*/", style.strip()).replace("/*OPENER*/", (HERE / "opener.js").read_text(encoding="utf8")).replace("/*DATA*/", text), encoding="utf8")
+    OUT.write_text(page.replace("/*STYLE*/", style.strip()).replace("/*OPENER*/", (HERE / "opener.js").read_text(encoding="utf8")).replace("/*DATA*/", text), encoding="utf8", newline="\n")
     print(f"{OUT}: {OUT.stat().st_size / 1024:.0f} KB at block {data['record']['block']:,}")
 
 

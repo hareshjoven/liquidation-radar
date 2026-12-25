@@ -1,0 +1,42 @@
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from radar import evidence
+
+RULES = {"PREREGISTRATION.md": "dab59d02477ac44a034711aa2ab68297b23da9f892941e908bcf92684be31865",
+         "RACE_TEST.md": "5f8b70674702acef23adfc560440dd5122b647d193ba263adc7607f4681abc6b",
+         "MINERS_TEST.md": "7f91a8bc65e382099011511a8e99ba61a518e78e5082cbbf4f99ef675bebb155"}
+
+
+class Evidence(unittest.TestCase):
+    def test_logs_are_whole_and_written_by_the_code_beside_them(self):
+        for name in evidence.LOGS:
+            self.assertGreater(evidence.check(name), 0)
+
+    def test_rules_are_unchanged(self):
+        for name, want in RULES.items():
+            self.assertEqual(evidence.sha((evidence.HERE / "docs" / name).read_bytes()), want, name)
+
+    def test_an_edited_entry_is_caught(self):
+        real = evidence.OUT
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                evidence.OUT = Path(folder)
+                shutil.copytree(real / "first-log", evidence.OUT / "first-log")
+                path = evidence.OUT / "first-log" / "log.jsonl"
+                lines = path.read_text().splitlines()
+                row = json.loads(lines[1])
+                row["expected_24h"] += 0.001
+                lines[1] = json.dumps(row, sort_keys=True)
+                path.write_bytes(("\n".join(lines) + "\n").encode())
+                with self.assertRaises(ValueError):
+                    evidence.check("first-log")
+            finally:
+                evidence.OUT = real
+
+
+if __name__ == "__main__":
+    unittest.main()

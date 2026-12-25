@@ -50,7 +50,8 @@ subnet out. Asked one block before each removal, the rule named the right subnet
 - **The gentlest crash.** Pick an amount of debt and the page finds the least unusual one-day move across all collateral that pushes that much past
   its limit. You can then try to beat it by hand.
 - **Real crash days, replayed.** Three days from the past year, with every position frozen the evening before and every real liquidation marked.
-- **Odds with a paper trail.** Each hour's odds are written down before the outcome is known, in a chain of hashes that cannot be edited later.
+- **Odds with a paper trail.** Each hour's odds are written down before the outcome is known, in a chain of hashes that shows any
+  later edit. The log and the code that writes it are in [`evidence/`](evidence). The chain proves the order; only publishing it proves the date.
 
 ## What worked and what didn't
 
@@ -100,6 +101,7 @@ python -m unittest discover -s tests
 | --- | --- |
 | `radar/substrate.py` | Reads Bittensor storage and decodes it by the types the chain publishes |
 | `radar/subnets.py` | The removal queue, slow price, selling needed, payout and registration cost |
+| `radar/evidence.py`, `evidence/` | The forecast logs, the exact code writing them, and a check that neither was changed |
 | `radar/timelock.py`, `radar/opener.js` | Opens drand-sealed files, in Python and in the browser |
 | `radar/miners.py`, `radar/miners_score.py` | The hourly log of subnet 123's forecasts and its one-time test |
 | `radar/subnet_feeds.py` | Subnet 30's forecasts and subnet 88's portfolios |
