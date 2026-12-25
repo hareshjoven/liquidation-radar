@@ -124,8 +124,8 @@ This is reference arithmetic. It has not been built into the subtensor runtime o
 - **Waiting out the window.** Somebody who buys more than two weeks ahead is treated as a holder. They carry the price for that long.
 - **Buyers who trade among others.** The argument is about one party when nobody else trades. Somebody who buys early in a week of buying can still gain from those who buy after them, as in any market.
 - **Loans opened late.** The argument covers other people's loans but not a buyer who also opens one. Separately, a short is settled by a slow average price. Where the price stands above that average, a
-  short opened just before a removal can pay, whichever payout rule is used. On the reading above that was so in 19 subnets, for 37 TAO in all and 16 in the largest. Charging a short opened in the last
-  week at least what it received would close it.
+  short opened just before a removal can pay, whichever payout rule is used. On the reading above that was so in 19 subnets, for 37 TAO in all and 16 in the largest. The lending design
+  accepts such a profit. If that changes, charging a short opened in the last week at least what it received would close it.
 - **Making a rival's stake look new.** A record only changes when its owner's shares change. If others can add stake to somebody's row, that must not lower `this` or `last`, and by the definition above it
   can't: adding never lowers the least held.
 - **Cost of a removal.** One more read for each row in a pass that already walks them all.

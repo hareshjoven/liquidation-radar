@@ -127,7 +127,7 @@ rule left them out, 85 subnets would still have a race instead of 94, and 54 wou
 reads the loans. Earlier versions of this page left them out, so their figures differ a little. Our proof still covers buying tokens when others have loans open, because everybody else's payout,
 including a long's, can only rise with what is left in the pool. It does not cover somebody who also opens a loan just before the removal. A short pays by a slow average price, not today's, and never more than it holds. Where the price stands
 above that average, a short opened minutes before a removal could pay. On this reading that is so in 19 subnets, for about 37 TAO in total and at most 16 in one, and in none of the ten next in line. It is the chain's
-lending rule that allows this, whichever payout rule is used.
+lending rule that allows this, whichever payout rule is used, and its published design accepts such a profit.
 
 ## What it leaves out
 
