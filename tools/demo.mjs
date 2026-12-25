@@ -31,12 +31,12 @@ async function film(){
   await press('#play');await say('Now run the chain\\u2019s own formula 60 days ahead, with prices held still. The name changes.');
   await say('It\\u2019s a what-if: on past removals, it did no better than today\\u2019s order.');
   await show('#one');const who=need(text('#needText'),/make (.+?) first in line/)[0];await point('#need');
-  await say('How safe is one subnet? Selling worth '+text('#need')+', held down for '+need(text('#needText'),/held down for (\\d+ days?)/)[0]+', would put '+who+' first in line.',600);
+  await say('How safe is one subnet? Selling worth '+text('#need')+', held down for '+need(text('#needText'),/held down for (\\d+ days?)/)[0]+', would put '+who+' first in line.');
   await show('#shove',90);const bar=$('#push'),slide=async(to,ms)=>{const from=+bar.value;await point(bar);await tween(ms,k=>{bar.value=from+(to-from)*k;bar.dispatchEvent(new (W().Event)('input',{bubbles:true}))})};
-  await slide(-1000,1800);await say('Or push it yourself. Sell, and it slides towards the exit, if nobody else trades.');
+  await slide(-1000,1800);await say('Or push it yourself: sell, and it slides towards the exit.');
   await slide(0,600);
   await show('#mine');await press('#sample');await sleep(500);
-  await say('Paste a wallet address to see which of its subnets are near the exit, and what each would pay out. This one is invented.');
+  await say('Paste a wallet address to see what it holds near the exit. This one is invented.');
   const iota=[...$('#pick').options].find(o=>/iota/i.test(o.text));$('#pick').value=iota.value;$('#pick').dispatchEvent(new (W().Event)('change',{bubbles:true}));await show('#views');
   await point('#held');await say(text('#held')+' model portfolios on subnet 88 hold iota. Miners on subnet 30 expect its worst fall this month to be about '+need(text('#expect'),/([\\d.]+ ?%)/)[0]+'.');
   if($('#buyers')){await show('#buyers');await point('#buy51');await say('Do customers pay for the work? On subnet 51 they were billed '+text('#buy51')+' of what its new tokens are worth.');}
@@ -44,16 +44,16 @@ async function film(){
   const crowd=$('#crowd');crowd.scrollIntoView({block:'center',behavior:'smooth'});await sleep(600);await point(crowd);await tween(2600,k=>{crowd.value=99*k;crowd.dispatchEvent(new (W().Event)('input',{bubbles:true}))});
   await say(text('#runSay')+'');
   await show('#rule',20);const law=k=>button('.rules',['Older rule','Newer rule','Our rule'][k]);await press(law(0));
-  await say('Could a better payout rule stop that? Bittensor has used two. The older one pays people for buying just before a removal, in '+need(text('#ruleSay'),/In (\\d+) subnets/)[0]+' subnets.');
-  await press(law(1));await say('The newer one makes holders race to sell, in every subnet. We proved that any rule which looks only at the pool does one or the other.',300);
+  await say('Could a better payout rule stop that? The older of Bittensor\\u2019s two pays people for buying just before a removal, in '+need(text('#ruleSay'),/In (\\d+) subnets/)[0]+' subnets.');
+  await press(law(1));await say('The newer one makes holders race to sell in every subnet. We proved any rule that looks only at the pool does one or the other.');
   await press(law(2));await say('Our rule undoes last week\\u2019s buying before it pays. On its own, buying late never pays off, and '+need(text('#ruleSay'),/holders in (\\d+) subnets/)[0]+' subnets have neither problem.');
   const [right,tried]=need(text('#pastTitle'),/(\\d+) out of (\\d+)/);await show($('#pastTitle'));
-  await say('Is the rule right? We checked every removal since October 2025. It named the correct subnet '+right+' times out of '+tried+'.');
+  await say('Is the rule right? It named the correct subnet in '+right+' of '+tried+' removals since October 2025.');
   await show('#sealText',20);const locked=button('#seals','Try it early'),ready=button('#seals','Open it');
   if(locked){await press(locked);await say('These are sealed price forecasts from subnet 123. The key to this one hasn\\u2019t been published yet.')}
   await press(ready);await say('The key to this one has. The browser fetches it and unlocks the forecast by itself.',300);
   W().scrollTo(0,0);await turn(other);await press(button('#goal','$100M'));await press(button('#tries','Our best'));
-  await say('The same question on Ethereum: what is the gentlest crash that breaks $100 million of loans? You can try to beat our answer.');
+  await say('The same question on Ethereum: what is the gentlest crash that breaks $100 million of loans? Try to beat our answer.');
   const day=first.contentDocument.getElementById('day');day.value=0;day.dispatchEvent(new (first.contentWindow.Event)('input',{bubbles:true}));first.contentWindow.scrollTo(0,0);await turn(first);
 
   await say('Liquidation Radar for Bittensor. One free page, no server.',300);

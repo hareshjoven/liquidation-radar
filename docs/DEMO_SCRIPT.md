@@ -15,11 +15,12 @@ real page and takes every number in the captions from it, so run it again on the
 | 1:03 | Scroll to the wallet box, press "Show an invented example" | "And what about the ones you hold? Paste a wallet address, nothing to connect, and it shows which are near the exit and what you'd be paid. This one is invented." |
 | 1:18 | Pick iota, scroll to the two other subnets | "Two more subnets have an opinion. [24 of 44] model portfolios on subnet 88 hold it. Miners on subnet 30 expect a worst fall of about [19] percent this month." |
 | 1:35 | Scroll to "Who pays for the work" | "Do customers pay for the work? On subnet 51 they were billed [86]% of what its new tokens are worth." |
-| 1:49 | "A rush for the exit": the cliff chart, then drag the slider | "Say a removal were certain. Should holders sell first or wait for the payout? In [35] subnets, selling first always wins, however many have already left. Older ones have a brake. We found nobody who had worked this out." |
-| 2:05 | The check against the past | "Does the rule work? We went back over every removal since October 2025. It named the right subnet 68 times out of 68." |
-| 2:17 | Sealed forecasts. Press "Try it early" on a locked one, then "Open it" on a ready one | "These are sealed price forecasts from subnet 123. This one can't be opened yet, by me or by you. This one can, and my browser does the maths itself." |
-| 2:35 | Switch to `dashboard/index.html`, press Our best | "The same question on Ethereum: what is the gentlest crash that breaks a hundred million dollars of loans? You can try to beat it, but the page proves nothing smaller works." |
-| 2:49 | Back to the top of the Bittensor page | "We don't know yet whether those forecasts are any good. We score them once in January, by rules we wrote first, and publish the result either way." |
+| 1:49 | "A rush for the exit": the cliff chart, then drag the slider | "Say a removal were certain. Should holders sell first or wait for the payout? In [35] subnets, selling first always wins, however many have already left. Older ones have a brake." |
+| 2:00 | "Could a better payout rule stop the rush?": press Older rule, Newer rule, Our rule | "Could a better rule stop that? The older one pays people for buying just before a removal, in [46] subnets. The newer one makes holders race to sell in every subnet. We proved any rule that looks only at the pool does one or the other. Ours undoes last week's buying first, and [46] subnets have neither problem." |
+| 2:22 | The check against the past | "Is the removal rule right? It named the correct subnet in 68 of 68 removals since October 2025." |
+| 2:29 | Sealed forecasts. Press "Try it early" on a locked one, then "Open it" on a ready one | "These are sealed price forecasts from subnet 123. This one can't be opened yet. This one can, and my browser does the maths itself." |
+| 2:42 | Switch to `dashboard/index.html`, press Our best | "The same question on Ethereum: what is the gentlest crash that breaks a hundred million dollars of loans? Try to beat our answer." |
+| 2:52 | Back to the top of the Bittensor page | "Liquidation Radar for Bittensor. One free page, no server." |
 
 ## Before recording
 
