@@ -116,7 +116,7 @@ Later checks of this page by the same outside model led to the fourth change abo
 
 One small record for each holder who bought lately: the block it began, how many of their tokens count as held for long, and how many will two weeks after that block. It changes only when the
 holder's balance does, so nothing runs in the background, and somebody who only sells never needs one. A single purchase stops being recent after exactly two weeks. If the same holder buys again
-in between, the second purchase takes between two and four. Nothing ever takes less than two. `touch`, `settle` and `move` in `radar/payout_rules.py` are the whole of it. One test compares the first two with the full history of 3,000 random holders. Another lets 12,000 holders, three at a time, also send each other tokens.
+in between, the second purchase takes between two and four. Nothing ever takes less than two. `touch`, `settle` and `move` in `radar/payout_rules.py` are the whole of it. One test compares the first two with the full history of 3,000 random holders. Another lets 12,000 holders, three at a time, also send each other tokens. A third goes through every state that two or three holders of up to four tokens can reach, with a span of two to four blocks, by buying, selling, sending and waiting in any order and for any length of time. In none of them do more tokens count as held for long than there were all through the last span.
 
 An earlier version counted in calendar weeks. The same outside check pointed out that somebody who bought in the last block of a week waited only seven days and one block. This one has no such edge.
 

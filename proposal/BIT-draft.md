@@ -147,7 +147,7 @@ That is why `SPAN` is 14 days and not 7. A longer one would leave less to guess 
 
 - [`payout.rs`](payout.rs): the record and the split in whole rao, for equal weights and no loans. In 400,000 random removals a late buyer never gained a single rao, and in 50,000 random moves the two rows together held exactly as much recent alpha as before.
 - `radar/payout_rules.py`: `split` is steps 4 to 7 with loans of both kinds and any pool weights, and `touch`, `settle` and `move` are the record.
-- `tests/test_payout_rules.py`: the claims in exact fractions, against other recent buyers, loans and several wallets.
+- `tests/test_payout_rules.py`: the claims in exact fractions, against other recent buyers, loans and several wallets. For small amounts and short spans it also walks every state the record can reach by any order of purchases, sales, moves and waiting. None lets recent alpha count as held for long.
 
 This is reference arithmetic. It has not been built into the subtensor runtime or run on a test network.
 

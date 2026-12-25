@@ -52,7 +52,7 @@ def touch(kept: tuple | None, now: int, before, after, span: int = SPAN) -> tupl
     Call it when a balance changes. Nothing bought less than `span` ago ever counts as held for long, and a single purchase does after exactly `span`."""
     kept = settle(kept, now, before, span)
     since, long, then = kept or (now, before, max(before, after))
-    return (since, min(long, after), min(then, after)) if long < after else None
+    return (since, long, min(then, after)) if long < after else None
 
 
 def move(giver: tuple | None, taker: tuple | None, now: int, had, sent, held, got=None, span: int = SPAN) -> tuple[tuple | None, tuple | None]:

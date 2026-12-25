@@ -1,3 +1,4 @@
+import itertools
 import random
 import unittest
 from dataclasses import replace
@@ -190,6 +191,34 @@ class Rules(unittest.TestCase):
         self.assertGreater(min(moved, late), 1000)
         gave, got = payout_rules.move((50, 30, 60), None, 55, 100, 80, 0, 40, span)  # shares worth twice as much on the other side
         self.assertEqual((gave, got), (None, (50, 5, 20)))
+
+    def test_no_order_of_trades_and_moves_makes_new_tokens_look_old(self):
+        """Every state that two or three rows holding a few tokens can reach, by any buying, selling, sending and waiting of any length."""
+        long = lambda held, kept: held if kept is None else kept[1]
+        for rows, most, span in ((2, 4, 3), (3, 3, 2), (2, 3, 4)):
+            def tidy(state, wait=0):
+                now = [(h, payout_rules.settle(k, wait, h, span)) for h, k in state]
+                return tuple(sorted(((h, k and (k[0] - wait, *k[1:])) for h, k in now), key=repr))
+
+            todo = [(tidy([(h, None) for h in held]), (sum(held),) * span) for held in itertools.product(range(most + 1), repeat=rows) if sum(held) <= most]
+            seen = set(todo)
+            while todo:
+                state, past = todo.pop()  # `past` is how many tokens there were in all after each of the last `span` blocks
+                total = sum(h for h, _ in state)
+                self.assertLessEqual(sum(long(*r) for r in state), min(*past, total))
+                self.assertTrue(all(k is None or k[1] <= k[2] <= h for h, k in state))
+                found = [(tidy(state, 1), (*past[1:], total))]
+                for i, (held, kept) in enumerate(state):
+                    rest = state[:i] + state[i + 1:]
+                    found += [(tidy([*rest, (to, payout_rules.touch(kept, 0, held, to, span))]), past) for to in range(most - total + held + 1)]
+                    for j, (theirs, record) in enumerate(rest):
+                        for sent in range(1, held + 1):
+                            gave, got = payout_rules.move(kept, record, 0, held, sent, theirs, span=span)
+                            found.append((tidy([*rest[:j], *rest[j + 1:], (held - sent, gave), (theirs + sent, got)]), past))
+                new = set(found) - seen
+                seen |= new
+                todo += new
+            self.assertGreater(len(seen), 1000)
 
     def test_the_undo_rule_pays_out_what_the_pool_holds(self):
         rng = np.random.default_rng(6)
