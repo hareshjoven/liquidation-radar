@@ -92,7 +92,9 @@ holder's balance changes, so nothing runs in the background. Tokens above the lo
 - Moving tokens to another wallet would count as buying.
 - Rewards would count too if the chain counted tokens. It already keeps staked tokens as shares of a validator's total, and a share that grows isn't a purchase, so counting shares avoids most
   of that. What miners and validators newly earn in those weeks would still count as recent.
-- It doesn't help against somebody who sees a removal coming more than a week or two ahead, though they then carry the price risk until then.
+- It doesn't help against somebody who sees a removal coming more than a week or two ahead, though they then carry the price risk until then. They also have to
+  guess: in 68 past removals, the next in line was the right one 22 times a week before, and 8 times two weeks before ([measured here](SUBNET_BACKTEST_RESULT.md)). Counting in
+  fortnights instead of weeks would look back at least 14 days and take no more memory.
 
 The rule is written up as a [draft proposal](../proposal/BIT-draft.md) for Bittensor's own process, with its arithmetic in Rust. It has not been submitted.
 

@@ -93,6 +93,18 @@ there is, and has the smallest race.
 and the others, so it is enough that no other party gets less. The shared funds sell the same alpha at a higher price. Recent alpha never gets more than its own buying added to the
 pool, so the older alpha has at least as much to share as it would have had.
 
+**How long to look back.** A window works if nobody can tell, that far ahead, which subnet will go. In [68 past removals](../docs/SUBNET_BACKTEST_RESULT.md) the line for removal had the
+right subnet in first place this often:
+
+| Asked this long before | It was first in line | It was in the first five |
+| --- | --- | --- |
+| 7 days | 22 of 68 | 53 of 68 |
+| 14 days | 8 of 68 | 40 of 68 |
+| 30 days | 6 of 68 | 17 of 68 |
+
+Weeks look back between 7 and 14 days. Counting in fortnights would look back between 14 and 28, for the same 20 bytes. It would leave far less to guess from, and buyers who are caught by
+it lose little more than an unusually good price. We use weeks in the numbers here and leave the choice open.
+
 **What was tried and dropped.**
 
 - *Refund each buyer what they paid.* Two wallets can trade in turn so that one holds a receipt for more than both spent.
@@ -121,7 +133,8 @@ This is reference arithmetic. It has not been built into the subtensor runtime o
 ## Security Considerations
 
 - **Many wallets.** Splitting purchases doesn't help, because the recent alpha is capped as a whole.
-- **Waiting out the window.** Somebody who buys more than two weeks ahead is treated as a holder. They carry the price for that long.
+- **Waiting out the window.** Somebody who buys more than two weeks ahead is treated as a holder. They carry the price for that long, and
+  mostly without knowing which subnet will go: two weeks before 68 past removals, the next in line was the right one 8 times.
 - **Buyers who trade among others.** The argument is about one party when nobody else trades. Somebody who buys early in a week of buying can still gain from those who buy after them, as in any market.
 - **Loans opened late.** The argument covers other people's loans but not a buyer who also opens one. Separately, a short is settled by a slow average price. Where the price stands above that average, a
   short opened just before a removal can pay, whichever payout rule is used. On the reading above that was so in 19 subnets, for 37 TAO in all and 16 in the largest. The lending design
