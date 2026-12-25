@@ -103,7 +103,7 @@ def score(every: list[dict], states: dict) -> dict:
     fresh = last([r for r in old if key(r) not in SEEN])
     fresh["passes"] = None if fresh["count"] < 10 else fresh["near"] >= fresh["count"] * 2 / 3
     both = [(then(r, s, d), then(r, s, d, False)) for r in old for d, s in states.get(name(r), {}).items() if s["kept"] is not None]
-    return {"fresh": fresh, "first": last([r for r in old if key(r) in FIRST]), "newer": last(new), "way": way(old, states), "moves": moves(old, states),
+    return {"fresh": fresh, "first": last([r for r in old if key(r) in FIRST]), "newer": last(new), "way": way(old, states), "way_unread": way([r for r in old if key(r) not in SEEN], states), "moves": moves(old, states),
             "way_real_total": way([r for r in old if states.get(name(r), {}).get("30", {}).get("kept") is not None], states),
             "estimate_off": float(np.median([abs(b / a - 1) for a, b in both if a and b])) if both else None}
 

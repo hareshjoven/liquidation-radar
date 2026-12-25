@@ -181,13 +181,13 @@ def payout(net: Network, sold: float | np.ndarray = 0.0) -> np.ndarray:
     alpha = net.alpha + net.basket + sold
     tao = net.tao * np.divide(net.alpha, alpha, out=np.ones_like(alpha), where=alpha > 0) ** ((1 - net.quote) / net.quote)
     shares = net.held - net.basket - sold + net.protocol + np.where(net.born > net.fresh_from, alpha, 0)
-    return np.divide(tao, shares, out=np.zeros_like(tao), where=net.held > net.basket)
+    return np.divide(tao, shares, out=np.zeros_like(tao), where=net.held - net.basket > sold)
 
 
 def rush(net: Network, i: int) -> float:
     """If a removal were certain: the share of the holders' alpha that would be sold before staying for the payout pays as well. 1 if it never does.
 
-    The next alpha sold brings less each time, and that falls faster than the payout, so there is at most one such point."""
+    What the next alpha brings, divided by the payout, only falls as more is sold, so there is at most one such point."""
     free, power = net.held[i] - net.basket[i], (1 - net.quote[i]) / net.quote[i]
     leave = lambda x: net.price[i] * (net.alpha[i] / (net.alpha[i] + x)) ** (1 + power) > payout(net, x)[i]
     if free <= 0 or not leave(0.0):
@@ -202,7 +202,7 @@ def rush(net: Network, i: int) -> float:
 
 
 def feared(net: Network, blocks: float) -> np.ndarray:
-    """Subnets whose own rush for the exit would make them the next to go after `blocks`, if its price holds. The fear makes itself true."""
+    """Subnets whose own rush for the exit would make them the next to go after `blocks`, if its price holds."""
     out, safe, slow = np.zeros(net.count, bool), net.protected(net.block + blocks), ahead(net, blocks)
     for i in np.flatnonzero(~safe & ~np.isnan(net.started)):
         others = ~safe & (np.arange(net.count) != i)

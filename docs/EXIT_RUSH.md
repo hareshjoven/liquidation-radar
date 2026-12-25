@@ -1,15 +1,16 @@
 # A rush for the exit
 
 If everybody knew a subnet was about to be removed, would its holders do better by selling now or by waiting for the payout? We found nobody who had
-worked this out for Bittensor, so here is the answer and the proof. `rush` in `radar/subnets.py` computes it, and `tests/test_subnets.py` checks it with
-exact fractions.
+worked this out for Bittensor, so here is the answer and the proof. `rush` in `radar/subnets.py` computes it. `tests/test_subnets.py` checks the claims
+below for equal weights with exact fractions, and `rush` itself with ordinary arithmetic.
 
 ## Setting
 
 A subnet's pool holds `T` TAO and `A` tokens. Holders have `H` tokens outside the validators' shared funds. The funds hold `B` tokens and the chain holds
 `P` that also take part in the payout. After holders have sold `s` tokens into the pool:
 
-- **the next seller gets**, for one token, `sell(s) = T·A / (A+s)²`, when the pool weighs both sides equally;
+- **the next seller gets**, per token on a very small sale, `sell(s) = T·A / (A+s)²`, when the pool weighs both sides equally. Selling `d` tokens at once
+  brings `T·A / ((A+s)·(A+s+d))` for each;
 - **those who stay get**, for one token, `stay(s) = T·A / (A+s+B) / (H−s+P + C)`. The funds' tokens are sold into the pool first.
 
 `C` depends on when the subnet was registered. The chain counts the pool's own tokens as holders only for subnets registered after block 8,334,450. For
@@ -22,13 +23,18 @@ Here `H−s+P+C` is `H+P+A+B`, whatever `s` is. As `s` is at most `H`, that is a
 
 `stay(s) = T·A / ((A+s+B)·(H+P+A+B)) < T·A / (A+s)² = sell(s)` for every `s < H`.
 
-`stay(s)` also falls as `s` grows, so anybody who sells later only makes waiting worse. Selling next is therefore better than waiting whatever the
-others do, down to the last token.
+`stay(s)` also falls as `s` grows, so anybody who sells later only makes waiting worse. Selling next is therefore better than waiting, however many others
+sell before or after.
+
+This isn't only true of small sales. A holder who sells `d` tokens at once can't push `s+d` above `H`, so each brings at least `T·A / ((A+s)·(A+H))`, and
+`stay(s)` is never more than that. The two are equal in one case: the last holder sells everything left, and `B` and `P` are zero. In the 35 newer subnets
+of the reading below, a holder of any size gets at least 15% more by selling than by waiting.
 
 ## Older subnets: a brake
 
 Here `sell(s) / stay(s) = (A+s+B)·(H−s+P) / (A+s)²`. Both `(A+s+B)/(A+s)` and `(H−s+P)/(A+s)` fall as `s` grows, so the ratio crosses 1 at most once. A
-rush stops there. With no shared funds and no chain tokens that point is `s = (H−A)/2`. If holders have fewer tokens than the pool, it never starts.
+rush stops there. With no shared funds and no chain tokens that point is `s = (H−A)/2`, and if holders have fewer tokens than the pool, it never starts.
+With many of either, a rush can start even then, and one that has started may not stop: that takes `(A+H+B)·P ≥ (A+H)²`. The nearest subnet today reaches a third of that.
 
 ## Any weights
 
@@ -49,16 +55,18 @@ starts at all: when `r · (1 + B/A)^r · (H+P)/A > 1`.
 ## What a rush does to holders as a group
 
 With equal weights and no shared funds or chain tokens (`B = P = 0`), nothing. In a newer subnet sellers get `T·s/(A+s)` and the rest get `T·A/(A+s)·(H−s)/(H+A)`, which
-always add up to `T·H/(H+A)`. In an older one they always add up to `T`. A rush only moves TAO from those who wait to those who leave first.
+always add up to `T·H/(H+A)`. In an older one they add up to `T` as long as
+somebody stays; if everybody sells, what is left in the pool goes to nobody. A rush only moves TAO from those who wait to those who leave first.
 
 With shared funds it does change the total. The funds' tokens are sold last, so whoever leaves first also leaves them a worse price. On the reading below,
 holders in the most extreme subnet would together get more than twice as much if all of them left first.
 
-## When the fear makes itself true
+## When the fear feeds itself
 
-The chain removes the subnet with the lowest slow-moving price, and a rush pushes that price down. So for some subnets the rush is enough to cause the
-removal it fears. `feared` in `radar/subnets.py` finds them: it sells as many tokens as the rush would, holds the price there for a week, and asks
-whether the subnet is then first in line although it would not have been otherwise.
+The chain removes the subnet with the lowest slow-moving price, and a rush pushes that price down. So for some subnets the rush is enough to put them
+first in line for the removal it fears. `feared` in `radar/subnets.py` finds them: it sells as many tokens as the rush would, holds the price there for a week, and asks
+whether the subnet is then first in line although it would not have been otherwise. Being first in line isn't yet a removal: the network must be full and a
+newcomer must pay to register.
 
 ## Measured
 

@@ -123,11 +123,14 @@ class Rules(unittest.TestCase):
         rng = random.Random(5)
         amount = lambda low, high: Fraction(rng.randint(low, high), rng.randint(1, 50))
         for _ in range(5000):
-            tao, pool, held, funds, protocol = amount(1, 9999), amount(1, 9999), amount(1, 9999), amount(0, 999), amount(0, 999)
+            tao, pool, held, funds, protocol = amount(1, 9999), amount(1, 9999), amount(1, 9999), rng.choice((0, amount(0, 999))), rng.choice((0, amount(0, 999)))
             sold = held * Fraction(rng.randint(0, 999), 1000)
             stay = lambda s: tao * pool / (pool + s + funds) / (held - s + protocol + pool + s + funds)
             self.assertGreater(tao * pool / (pool + sold) ** 2, stay(sold))
             self.assertGreaterEqual(stay(sold), stay(held * Fraction(999, 1000)))  # and those who sell later only make staying worse
+            stake = (held - sold) * Fraction(rng.randint(1, 20), 20)  # one holder selling a stake of any size at once
+            each, last = tao * pool / ((pool + sold) * (pool + sold + stake)), stake == held - sold and not funds and not protocol
+            (self.assertEqual if last else self.assertGreater)(each, stay(sold))
             out, left = tao * sold / (pool + sold), tao * pool / (pool + sold) / (held + pool) * (held - sold)
             self.assertEqual(out + left, tao * held / (held + pool))  # with no funds or protocol tokens, holders together get the same
 

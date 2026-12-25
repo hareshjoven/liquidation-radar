@@ -23,8 +23,8 @@ Other tools list the subnets most at risk today. This page adds what we could no
   the pool's own pricing rule, and says how little buying would lift a subnet past the next one.
 - **The payout against the price.** What each token would be paid if its subnet were removed now, next to what it trades for.
 - **A rush for the exit.** If a removal were certain, would holders do better by leaving or by waiting? In every subnet registered since June 2026,
-  leaving first always pays more, down to the last token. Older ones have a brake. For some, the rush alone would put
-  them first in line: the fear makes itself true. We found nobody who had worked this out; [the proof](docs/EXIT_RUSH.md) is one page.
+  leaving first always pays more, for a stake of any size. Older ones have a brake. For some, the rush alone would put
+  them first in line: the fear feeds itself. We found nobody who had worked this out; [the proof](docs/EXIT_RUSH.md) is one page.
 - **Why no simple payout rule can fix that.** The chain has used two rules. One rewards people who buy just before a removal, the other makes holders race
   to sell. We [proved](docs/PAYOUT_RULES.md) that any rule which looks only at the pool must do one or the other, and give one with a short memory that does
   better than both. Switch between the three on the page and watch every subnet cross the line.
