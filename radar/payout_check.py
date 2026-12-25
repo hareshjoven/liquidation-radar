@@ -297,7 +297,7 @@ def score(rows: list[dict]) -> dict:
     out = {"removals": len(fresh), "right": right(fresh), "passes": right(fresh) >= 0.95 * len(fresh), "already_seen": [right(r for r in rows if r not in fresh), len(rows) - len(fresh)],
            "ahead": {"right": told, "passes": told >= 0.95 * len(fresh), "median": float(np.median([x for x, _ in early])), "worst": max(x for x, _ in early),
                      "with_basket": [sum(x <= 1e-3 for x, b in early if b), sum(b for _, b in early)]},
-           "running_total": {"count": len(kept), "worst": max(kept, default=None)}, "staked_part": float(np.median([r["real"]["staked"] / (r["pool"]["held"] / 1e9) for r in rows]))}
+           "running_total": {"count": len(kept), "worst": max(kept, default=None)}, "staked_part": float(np.median([r["real"]["staked"] / (r["pool"]["held"] / 1e9) for r in rows if r["pool"]["held"]]))}
     for d in map(str, (0, *DAYS)):  # what was really paid for one alpha, against the price
         ratio = np.array([r["real"]["paid"] / r["real"]["alpha"] / r["price"][d] for r in rows if r["price"][d] and r["real"]["alpha"]])
         out[f"days_{d}"] = {"count": len(ratio), "median": float(np.median(ratio)), "middle": np.percentile(ratio, [25, 75]).tolist(), "waiting_paid": int((ratio > 1).sum())}

@@ -84,7 +84,7 @@ class TestReport(unittest.TestCase):
             basket, staked = (k % 3) * 2e4, rng.uniform(5e5, 2e6)
             rate = pc.ahead(early, basket, staked + basket)
             alpha, paid = staked * .9, staked * .9 * rate * (1.01 if k < wrong else 1)
-            out.append({"netuid": k + 1, "removed": 9_000_000 + k, "paid_until": 9_000_009 + k, "early": early, "pool": {"held": staked * 1.4e9}, "rate": rate, "said": paid, "total": paid,
+            out.append({"netuid": k + 1, "removed": 9_000_000 + k, "paid_until": 9_000_009 + k, "early": early, "pool": {"held": staked * 1.4e9, "alpha": early["alpha"] + (basket + 1234 * (k == 1)) * 1e9}, "rate": rate, "said": paid, "total": paid,
                         "top": [{"said": 1, "paid": 1}], "price": {"0": rate, "1": rate, "7": rate * (.5 + k / 40), "30": None if k < 5 else rate},
                         "real": {"kept": staked + basket, "staked": staked, "basket": basket, "rate": rate, "paid": paid, "alpha": alpha, "top": [[1, rate]]}})
         return out
@@ -101,3 +101,4 @@ class TestReport(unittest.TestCase):
             self.assertEqual(sum(x.count("| 0.9901% |") for x in text.split("Where the third")[1].split("##")[0].splitlines()), wrong)
             self.assertIn(f"| 7 days before | 40 | {np.median([r['real']['paid'] / r['real']['alpha'] / r['price']['7'] for r in rows]):.0%} |", text)
             self.assertIn("| 30 days before | 35 |", text)
+            self.assertEqual([x.split("|")[-2].strip() for x in text.splitlines() if "| 0.9901% |" in x], ["0", "1,234", "0"][:wrong])
