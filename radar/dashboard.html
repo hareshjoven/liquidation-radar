@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liquidation Radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap" media="print" onload="this.media='all'">
+<style>
+:root{color-scheme:dark;--bg:#152f82;--deep:#0f2468;--lift:#23409c;--line:#3957b4;--ink:#ffffff;--dim:#bccaf4;--cool:#8fb0ff;--hot:#ffd130;--well:#0a1747;
+--a:var(--hot);--b:#5fa0ff;--c:#ff7a6b;--bad:#ff9d8f;--good:#7fe3a1;--go:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,4.5vw,68px) max(5vw,16px)}.in{max-width:1320px;margin:auto}.deep{background:var(--deep)}
+h1{font-size:20px;font-weight:600;font-stretch:115%;margin:0}
+h2{font-size:clamp(26px,3.2vw,38px);line-height:1.1;font-weight:700;font-stretch:80%;word-spacing:.04em;margin:0 0 10px;max-width:30ch;text-wrap:balance}
+h3{font-size:18px;font-weight:600;margin:0 0 4px}
+p{margin:0 0 14px;max-width:66ch}.dim{color:var(--dim)}small{font-size:14px}
+header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between;margin-bottom:clamp(16px,2.5vw,32px)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,64px);align-items:center}
+.shout{font-size:clamp(42px,5.4vw,74px);font-weight:700;font-stretch:70%;letter-spacing:0;word-spacing:.09em;line-height:1;margin-bottom:8px}
+.big{font-size:clamp(64px,9.5vw,136px);line-height:.92;font-weight:700;font-stretch:70%;letter-spacing:-.015em;transform-origin:0 70%;font-variant-numeric:tabular-nums;color:var(--hot);margin:6px 0 10px}
+.lead{font-size:clamp(20px,2vw,26px);line-height:1.25;margin:0}
+.scope{position:relative;aspect-ratio:1;width:100%;max-width:740px;margin:auto}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+input[type=range]{touch-action:pan-y;-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:12px 0 0;cursor:grab}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--at),var(--line) var(--at))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--at),var(--line) var(--at))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink);border:0;box-shadow:0 0 0 5px var(--deep);transition:scale .2s var(--go)}
+input[type=range]:active::-webkit-slider-thumb{scale:1.18}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ink);border:0;box-shadow:0 0 0 5px var(--deep)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.meter{height:8px;border-radius:4px;background:var(--line);margin:4px 0 18px;overflow:hidden}.meter i{display:block;height:100%;background:var(--hot);transform:scaleX(0);transform-origin:0}
+.knob{display:grid;grid-template-columns:88px 1fr 116px;gap:14px;align-items:center}.knob input{margin:0;height:38px}.knob b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}.knob b small{display:block;color:var(--dim);font-weight:400;line-height:1.2}
+.knob input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--line) var(--lo),var(--ink) var(--lo) var(--hi),var(--line) var(--hi))}
+.knob input::-moz-range-track{background:linear-gradient(90deg,var(--line) var(--lo),var(--ink) var(--lo) var(--hi),var(--line) var(--hi))}
+#sum{width:fit-content;font-size:clamp(56px,7vw,100px);margin:12px 0 8px}#verdict{min-height:2.5em}#rare{min-height:3.1em;margin:4px 0 6px}
+.game{padding-top:22px;padding-bottom:28px}.game header{margin-bottom:14px}.game .lead{font-size:clamp(18px,1.65vw,22px)}.game .pick{margin-top:12px}.game .pick button{padding:0 14px;min-height:42px}.game .pick button:disabled{opacity:.5;cursor:default}
+.scope canvas.can{cursor:crosshair}#year rect{cursor:pointer}#year rect:hover{stroke:var(--ink);stroke-width:2}
+.steps{display:flex;gap:2px;align-items:center;font-size:14px;color:var(--dim);margin:12px 0 0;flex-wrap:wrap}.steps i{width:26px;height:12px;border-radius:2px;margin:0 6px 0 14px}.steps i:first-child{margin-left:0}
+button.load{min-height:32px;padding:0 12px;border:0;border-radius:4px;background:var(--lift);color:var(--ink);font:inherit;cursor:pointer}
+.pick{display:flex;flex-wrap:wrap;gap:2px;margin:18px 0 0;width:fit-content;border-radius:6px;background:var(--lift);position:relative}
+.pick button{position:relative;min-height:44px;padding:0 18px;border:0;border-radius:6px;background:none;color:var(--dim);font:inherit;cursor:pointer}.pick button:hover{color:var(--ink)}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--deep);font-weight:600}
+#share{background:none;gap:4px}#share button{background:var(--lift);color:var(--ink)}
+@supports(anchor-scope:all){.pick{anchor-scope:--on}.pick:has([aria-pressed=true])::before{content:"";position:absolute;position-anchor:--on;left:anchor(left);top:anchor(top);width:anchor-size(width);height:anchor-size(height);background:var(--ink);border-radius:6px}.pick button[aria-pressed=true]{anchor-name:--on;background:none}}
+@media(prefers-reduced-motion:no-preference){:root{interpolate-size:allow-keywords}.pick::before{transition:left .32s var(--go),top .32s var(--go),width .32s var(--go)}.pick button{transition:color .2s}#year rect{transition:opacity .45s var(--go)}.bars path{transition:fill .35s}details::details-content{height:0;overflow:clip;transition:height .35s var(--go),content-visibility .35s allow-discrete}details[open]::details-content{height:auto}}
+#year .low{opacity:.42}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:24px 32px;margin:0}
+.facts dt{color:var(--dim);font-size:15px}.facts dd{margin:0;font-size:clamp(28px,3vw,40px);line-height:1.15;font-weight:600;font-stretch:85%;font-variant-numeric:tabular-nums}
+.wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th{color:var(--dim);font-weight:500;text-align:right;padding:8px 10px;white-space:nowrap;vertical-align:bottom}
+td{text-align:right;padding:10px;border-top:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child,.l{text-align:left}tr[data-i]{cursor:default}tr[data-i]:hover td{background:var(--lift)}
+.bar{display:inline-block;height:10px;border-radius:0 3px 3px 0;background:var(--cool);margin-right:10px;vertical-align:0}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--dim);font:14px Archivo,Arial,sans-serif}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:28px 40px}
+.state{display:inline-flex;gap:8px;align-items:center;font-weight:600;margin-bottom:8px}.state.no{color:var(--bad)}.state.wait{color:var(--dim)}.state.yes{color:var(--good)}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;margin:14px 0 20px;font-size:15px}.key i{display:inline-block;width:20px;height:4px;border-radius:2px;margin-right:8px;vertical-align:4px}
+.log{display:grid;grid-template-columns:auto repeat(24,minmax(0,1fr));gap:2px;font-size:13px;line-height:17px;color:var(--dim);align-items:center}
+.log b{font-weight:400;padding-right:10px;white-space:nowrap}.log i{height:9px;background:var(--lift);border-radius:2px}
+.log i.ok{background:var(--cool)}.log i.gone{background:none;border:2px solid var(--bad)}.log i.na{background:none}
+details{margin-top:18px}summary{cursor:pointer;color:var(--dim);min-height:44px;line-height:44px}
+code{font:14px Consolas,monospace;overflow-wrap:anywhere}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--deep);border-radius:4px;padding:8px 12px;font-size:14px;line-height:1.4;display:none;white-space:pre;z-index:9}
+.turn{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mid{font-size:clamp(52px,6.5vw,92px)}
+.play{display:flex;gap:16px;align-items:center;margin-top:6px}.play input{margin:0}.later{content-visibility:auto;contain-intrinsic-size:auto 640px}.play button{min-height:48px;min-width:104px;border:0;border-radius:4px;background:var(--ink);color:var(--deep);font:inherit;font-weight:600;cursor:pointer}
+.key i.dot{width:12px;height:12px;border-radius:50%;vertical-align:-1px}.key i.open{border:2px solid var(--ink)}
+@media(max-width:1100px){.knob{grid-template-columns:70px 1fr 84px;gap:12px}.game .pick button{padding:0 11px}}
+@media(max-width:820px){.hero,.turn,.even{grid-template-columns:minmax(0,1fr)}.turn .scope{max-width:440px}.knob{grid-template-columns:66px 1fr 72px;gap:10px}.knob input{height:44px}
+.game{padding-top:14px}.game header{margin-bottom:8px;gap:0 24px}.game header .dim{font-size:13px}.game .hero{display:flex;flex-direction:column;align-items:stretch;gap:0}.game .hero>div:first-child{display:contents}.game .shout{font-size:38px;margin-bottom:4px}.game .pick{margin-top:10px}.game .pick button{padding:0 13px;min-height:44px}.game .lead{font-size:17px}#sum{font-size:54px;margin:8px 0 4px}.game .meter{margin-bottom:8px}
+.game .scope{order:1;width:min(100%,36svh);min-width:250px}#knobs{order:2}#verdict{order:3;margin-top:10px}#rare{order:4;min-height:0}#tries{order:5}#share{order:6}}
+</style>
+</head>
+<body>
+<section class="band deep game" id="game"><div class="in">
+<header><h1>Liquidation Radar</h1><span class="dim"><span id="when"><!--WHEN--></span> · <a href="subnets.html" style="color:inherit;text-underline-offset:3px">Bittensor page</a></span></header>
+<div class="hero">
+<div>
+<h2 class="shout">Break the market</h2>
+<p class="lead">Find the gentlest crash that pushes this much borrowed money past its limit.</p>
+<div class="pick" id="goal" role="group" aria-label="Target"><!--GOALS--></div>
+<div class="big" id="sum" aria-live="off">$0</div>
+<div class="meter"><i id="meter"></i></div>
+<p class="lead" id="verdict">Drag a price, or click a dot to aim at it. Big dots are big loans.</p><span class="sr" id="live" aria-live="polite"></span>
+<p class="dim" id="rare">The dots are real borrowers on Ethereum. The centre is where their loans can be force-sold.</p>
+<div id="knobs"><label class="knob"><span>Ether</span><input type="range" min="-60" max="30" value="0" disabled><b><span>0%</span><small>&nbsp;</small></b></label><label class="knob"><span>Bitcoin</span><input type="range" min="-60" max="30" value="0" disabled><b><span>0%</span><small>&nbsp;</small></b></label><label class="knob"><span>Altcoins</span><input type="range" min="-60" max="30" value="0" disabled><b><span>0%</span><small>&nbsp;</small></b></label><label class="knob"><span>Gold</span><input type="range" min="-60" max="30" value="0" disabled><b><span>0%</span><small>&nbsp;</small></b></label></div>
+<div class="pick" id="tries" role="group" aria-label="Ready-made crashes"><!--TRIES--></div>
+<div class="pick" id="share" role="group" aria-label="Share this crash"><button id="link">Copy challenge link</button><button id="picture">Save as picture</button></div>
+</div>
+<div class="scope"><canvas id="scope" role="img" aria-label="Radar of recorded borrowers. The centre is the liquidation line. As you move prices, borrowers drift towards it or away from it. Click a borrower to load the gentlest price move that reaches it." class="can"></canvas></div>
+</div>
+<p class="dim" style="margin-top:22px;max-width:100ch"><small id="rules"><!--RULES--></small></p>
+</div></section>
+<div id="tip"></div>
+<script type="application/json" id="core">/*CORE*/</script>
+<script type="text/plain" class="run">
+const D=JSON.parse(document.getElementById('core').textContent);
+const $=id=>document.getElementById(id),css=getComputedStyle(document.documentElement),shades={},col=n=>shades[n]||=css.getPropertyValue(n).trim();
+const dates={},when=(ms,zone,o)=>(dates[zone+JSON.stringify(o)]||=new Intl.DateTimeFormat('en-SG',{timeZone:zone,...o})).format(ms);
+const sgt=(t,o={dateStyle:'medium',timeStyle:'short'})=>when(t*1e3,'Asia/Singapore',o)+' SGT';
+const usd=v=>{for(const[n,s]of[[1e9,'B'],[1e6,'M'],[1e3,'K']])if(v>=n*.9995)return'$'+(v/n).toFixed(v/n<9.995?2:v/n<99.95?1:0)+s;return'$'+Math.round(v)};
+const pct=p=>p===0?'0%':p<1e-3?'<0.1%':(p*100).toFixed(p<.1?1:0)+'%',num=v=>v.toLocaleString('en-US'),many=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`;
+const table=(head,rows,left=1,tag=()=>'')=>`<table><thead><tr>${head.map((h,i)=>`<th class="${i<left?'l':''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r,k)=>`<tr ${tag(k)}>${r.map((c,i)=>`<td class="${i<left?'l':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const tip=$('tip'),show=(e,t)=>{tip.textContent=t;tip.style.display='block';tip.style.left=Math.max(8,Math.min(e.clientX+16,document.body.clientWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.min(e.clientY+16,innerHeight-tip.offsetHeight-8)+'px'},hide=()=>tip.style.display='none';
+const L=D.last,B=D.board,group=m=>m==='ETH'||m==='BTC'?m:'Other',calm=matchMedia('(prefers-reduced-motion:reduce)'),touch=matchMedia('(pointer:coarse)').matches;
+$('when').textContent=`Recorded ${sgt(L.time)}, Ethereum block ${num(L.block)}. A saved run, not a live feed.`;
+const press=(box,labels,on,go)=>box.replaceChildren()||labels.forEach((t,i)=>{const e=document.createElement('button');e.textContent=t;e.setAttribute('aria-pressed',i===on);e.onclick=()=>{[...box.children].forEach(o=>o.setAttribute('aria-pressed',o===e));go(i)};box.append(e)});
+
+const live={},tween=(id,ms,step,done)=>{cancelAnimationFrame(live[id]?.raf);let t0;const o=live[id]={end(){cancelAnimationFrame(o.raf);if(live[id]===o)delete live[id];step(1);done?.()}};if(calm.matches)return o.end();
+  const go=t=>{t0??=t;const u=(t-t0)/ms;if(u>=1)return o.end();step(1-(1-u)**3);o.raf=requestAnimationFrame(go)};o.raf=requestAnimationFrame(go)},finish=id=>{while(live[id])live[id].end()},mix=(a,b,u)=>a+(b-a)*u;
+
+//<math>
+const bytes=t=>{const s=atob(t),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b};
+const M=B.names.length,C=M+1,N=B.count,owe=new Float32Array(bytes(B.debt).buffer);
+// Weights are stored as one bit per asset that is present, then the values in order.
+const has=bytes(B.has),val=new Float32Array(bytes(B.weights).buffer),from=new Uint32Array(N+1),slot=new Uint8Array(val.length),W=new Float32Array(N*C);
+for(let k=0,p=0;k<N;k++){for(let j=0;j<C;j++)if(has[k]>>j&1){slot[p]=j;W[k*C+j]=val[p++]}from[k+1]=p}
+// Past moves in basis points: per asset, differences from the hour before, low bytes then high bytes.
+const T=B.year_rows,year=(raw=>{const n=T*M,y=new Int16Array(n);for(let j=0;j<M;j++)for(let i=0,s=0;i<T;i++){const p=j*T+i;s+=raw[p]|raw[p+n]<<8;y[i*M+j]=s}return y})(bytes(B.year));
+// How far risky prices must still fall together after the chosen move; 0 means past the limit.
+const left=(k,m)=>{let risky=0;for(let j=0;j<M;j++)risky+=W[k*C+j]*(1+m[j]);const cash=W[k*C+M];return risky+cash<0?0:risky>0&&cash<0?1+cash/risky:9};
+const past=m=>{const up=new Float64Array(C).fill(1);for(let j=0;j<M;j++)up[j]+=m[j];let debt=0,count=0;for(let k=0,p=0;k<N;k++){let s=0;for(const e=from[k+1];p<e;p++)s+=val[p]*up[slot[p]];if(s<0){debt+=owe[k];count++}}return{debt,count}};
+const pull=m=>B.inverse.map(row=>row.reduce((a,v,j)=>a+v*m[j],0)),size=m=>Math.sqrt(Math.max(0,pull(m).reduce((a,v,j)=>a+v*m[j],0)));
+const often=m=>{const q=Float64Array.from(pull(m)),far=size(m),least=far*far*1e4;let n=0;for(let i=0;i<T;i++){let a=0;for(let j=0;j<M;j++)a+=year[i*M+j]*q[j];if(a>=least)n++}return n/T};
+// The least unusual move that puts one borrower on its limit: along cover x weights.
+const aim=k=>{const w=[...W.subarray(k*C,k*C+M)],s=B.cover.map(row=>row.reduce((a,v,j)=>a+v*w[j],0)),q=w.reduce((a,v,j)=>a+v*s[j],0),room=w.reduce((a,v)=>a+v,W[k*C+M]);return s.map(v=>-room*v/q*(1+1e-4))};
+//</math>
+
+const full={ETH:'Ether',BTC:'Bitcoin',LINK:'LINK',AAVE:'AAVE',UNI:'UNI',CRV:'CRV',XAU:'Gold'},sg=(v,d=1)=>(v<0?'−':'+')+Math.abs(v*100).toFixed(d)+'%';
+const SECT={ETH:[-90,205],BTC:[119,107],Other:[230,36]},DEEP=60,near=v=>.15+.85*v/DEEP;
+// Each dot gets a fixed angle, a resting place inside the centre and a size: [cos, sin, rest, size].
+const seat=n=>{const seen={ETH:0,BTC:0,Other:0},out=new Float32Array(n*4);return{out,put(k,g,debt){const[a,w]=SECT[g],i=seen[g]++,t=(a+4+(i*.61803398875+.5)%1*(w-8))*Math.PI/180;out.set([Math.cos(t),Math.sin(t),.13*Math.sqrt((i*.75487766625+.5)%1),Math.sqrt(debt/1e8)*.062],k*4)}}};
+const rgb=n=>[1,3,5].map(i=>parseInt(col(n).slice(i,i+2),16)/255);
+
+// Drawing: the graphics chip places every dot itself, so a frame costs a few numbers. Without one, a plain canvas draws the same dots.
+const want=new URLSearchParams(location.search).get('draw');
+const GPU=want!=='flat'&&(()=>{const g=document.createElement('canvas').getContext('webgl',{failIfMajorPerformanceCaveat:want!=='gpu'});return!!g&&g.getParameter(g.ALIASED_POINT_SIZE_RANGE)[1]>=400&&(g.getExtension('WEBGL_lose_context')?.loseContext(),true)})();
+const ROUND=`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec4 c;varying vec2 q;void main(){float d=length(gl_PointCoord-.5)*(2.*q.x+2.),a=clamp(q.x-d+.5,0.,1.);if(q.y>0.)a*=clamp(d-q.x+q.y+.5,0.,1.);gl_FragColor=vec4(c.rgb,1.)*(c.a*a);}`;
+const PLACE=`precision highp float;attribute vec4 p;uniform vec4 v;varying vec4 c;varying vec2 q;const vec3 COOL=vec3(${rgb('--cool').map(x=>x.toFixed(4))}),HOT=vec3(${rgb('--hot').map(x=>x.toFixed(4))}),INK=vec3(${rgb('--ink').map(x=>x.toFixed(4))});
+void put(float r,float least){q=vec2(max(least*v.z,p.w*v.x)*(1.-v.w),0.);gl_Position=vec4(p.x*r*v.x/v.y,-p.y*r*v.x/v.y,0.,1.);gl_PointSize=2.*q.x+2.;}void gone(){c=vec4(0.);q=vec2(0.);gl_Position=vec4(2.,2.,0.,1.);gl_PointSize=1.;}`;
+// Where a borrower stands for given prices: distance from the centre, past the limit or not, and how much further prices must fall.
+const SPOT=`attribute vec4 a,b;uniform vec4 ma,mb,la,lb;uniform vec2 wave;vec3 spot(vec4 x,vec4 y){float risky=dot(a,x)+dot(b.xyz,y.xyz),room=risky+b.w;if(room<0.)return vec3(mix(.15,p.z,smoothstep(0.,.02,-room/max(abs(b.w),1e-6))),1.,0.);
+float to=risky>0.&&b.w<0.?1.+b.w/risky:9.;return vec3(.15+.85*min(to,.6)/.6,0.,to);}float push(float r){float d=(r-wave.x)/.07;return r+wave.y*exp(-d*d);}`;
+// A trail runs from where the dot is to where it was a moment ago, so it is as long as the move is fast.
+const TRAIL=`attribute float corner;void main(){vec3 h=spot(ma,mb),t=spot(la,lb);if(abs(h.x-t.x)*v.x<1.5*v.z||h.z>.6&&t.z>.6){gone();return;}
+float w=max(v.z,p.w*v.x)*.92,s=corner<.5?1.:corner<1.5?-1.:0.;vec2 at=p.xy*push(corner<1.5?h.x:t.x)*v.x+vec2(-p.y,p.x)*s*w;gl_Position=vec4(at.x/v.y,-at.y/v.y,0.,1.);q=vec2(0.);c=vec4(mix(COOL,HOT,max(h.y,t.y)),corner<1.5?mix(.6,.34,smoothstep(3.,14.,w/v.z)):0.);}`;
+const FADE=`precision mediump float;varying vec4 c;varying vec2 q;void main(){gl_FragColor=vec4(c.rgb,1.)*c.a;}`;
+let tier=0;
+const stages=[];
+function stage(cv,program,count,buffers,flat,trail){
+  const box=cv.parentNode,plate=document.createElement('canvas'),over=document.createElement('canvas'),px=plate.getContext('2d'),ox=over.getContext('2d'),s={S:0,R:0,c:0,d:1,cv,plate,over,ox,count};
+  box.prepend(plate);box.append(over);over.style.pointerEvents='none';
+  let gl,at,flatCx,tail;
+  const link=(vert,frag)=>{const pr=gl.createProgram();for(const[t,src]of[[gl.VERTEX_SHADER,PLACE+vert],[gl.FRAGMENT_SHADER,frag]]){const h=gl.createShader(t);gl.shaderSource(h,src);gl.compileShader(h);gl.attachShader(pr,h)}
+    Object.keys(buffers).forEach((n,i)=>gl.bindAttribLocation(pr,i,n));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS)&&!gl.isContextLost())throw Error(gl.getProgramInfoLog(pr));return pr};
+  const boot=()=>{gl=cv.getContext('webgl',{antialias:false,powerPreference:'low-power'});const pr=link(program,ROUND);gl.useProgram(pr);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);at=n=>gl.getUniformLocation(pr,n);const seen={},all=at;at=n=>seen[n]||=all(n);
+    s.load=b=>{for(const[n,[data,k]]of Object.entries(b)){gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);const i=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,gl.FLOAT,false,0,0)}};s.load(buffers);
+    s.gl=gl;s.where=n=>gl.getAttribLocation(pr,n);const many=trail&&gl.getExtension('ANGLE_instanced_arrays');tail=null;
+    if(many){const tp=link(trail,FADE),k=gl.getAttribLocation(tp,'corner'),b=gl.createBuffer(),spots={},each=v=>Object.keys(buffers).forEach((_,i)=>many.vertexAttribDivisorANGLE(i,v));gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,1,2]),gl.STATIC_DRAW);
+      tail=set=>{gl.useProgram(tp);set(n=>spots[n]||=gl.getUniformLocation(tp,n));gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,1,gl.FLOAT,false,0,0);each(1);many.drawArraysInstancedANGLE(gl.TRIANGLES,0,3,s.count);each(0);gl.disableVertexAttribArray(k);gl.useProgram(pr)}}
+    if(s.S)gl.viewport(0,0,cv.width,cv.height)};
+  if(GPU){boot();cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>{boot();s.again?.();s.redraw()})}else flatCx=cv.getContext('2d');
+  s.draw=(u,passes=1,trails=false)=>{if(!s.S)return;if(gl){gl.clear(gl.COLOR_BUFFER_BIT);const set=at=>{gl.uniform4f(at('v'),s.R*s.d,s.c*s.d,s.d,s.hide||0);for(const[n,v]of Object.entries(u))gl['uniform'+(v.length||1)+'fv'](at(n),v.length?v:[v])};if(trails&&tail)tail(set);set(at);for(let i=0;i<passes;i++){if(passes>1)gl.uniform1f(at('pass'),i);gl.drawArrays(gl.POINTS,0,s.count)}}
+    else{flatCx.setTransform(s.d,0,0,s.d,0,0);flatCx.clearRect(0,0,s.S,s.S);flat(flatCx,s)}};
+  s.fit=()=>{const S=box.clientWidth,d=Math.min(devicePixelRatio||1,[2,1.25,1][tier]);if(!S||S===s.S&&d===s.d)return false;Object.assign(s,{S,d,c:S/2,R:S/2-(S<420?14:22)});for(const c of[plate,cv,over])c.width=c.height=Math.round(S*d);if(gl)gl.viewport(0,0,cv.width,cv.height);dial(px,s);s.tags();return true};
+  s.tags=()=>{ox.setTransform(s.d,0,0,s.d,0,0);ox.clearRect(0,0,s.S,s.S);ox.font=`500 ${s.S<420?12:14}px Archivo,Arial,sans-serif`;ox.textBaseline='middle';ox.textAlign='center';for(const v of[20,40,60]){const t=v+'%',w=ox.measureText(t).width+12,y=s.c-near(v)*s.R;ox.fillStyle=col('--deep');ox.globalAlpha=.86;ox.fillRect(s.c-w/2,y-10,w,20);ox.globalAlpha=1;ox.fillStyle=col('--dim');ox.fillText(t,s.c,y+1)}};
+  stages.push(s);return s}
+function dial(cx,{S,R,c,d}){
+  cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,S,S);const ring=(v,fill,line)=>{cx.beginPath();cx.arc(c,c,near(v)*R,0,7);if(fill){cx.fillStyle=fill;cx.fill()}if(line){cx.strokeStyle=line;cx.stroke()}};
+  cx.lineWidth=1;ring(60,col('--bg'));ring(0,col('--well'));for(const v of[10,20,30,40,50,60])ring(v,0,col('--line'));
+  cx.beginPath();for(const[a]of Object.values(SECT)){const t=a*Math.PI/180;cx.moveTo(c,c);cx.lineTo(c+Math.cos(t)*R,c+Math.sin(t)*R)}
+  for(let a=0;a<360;a+=5){const t=a*Math.PI/180,q=a%30?4:9;cx.moveTo(c+Math.cos(t)*R,c+Math.sin(t)*R);cx.lineTo(c+Math.cos(t)*(R+q),c+Math.sin(t)*(R+q))}cx.stroke();
+  cx.font=`500 ${S<420?12:14}px Archivo,Arial,sans-serif`;cx.fillStyle=col('--ink');for(const[t,a,x,y]of[['Mostly ETH','right',S-4,.12],['Mostly BTC','left',4,.9],['Other assets','left',4,.12]]){cx.textAlign=a;cx.fillText(t,x,S*y)}}
+// Plain canvas: small dots go in one path per colour, big ones one by one so their overlap still shows.
+function flatDots(cx,n,X,Y,Q,K){const few=tier>1?Math.min(n,1200):n,tiny=tier>0;for(const kind of[0,1]){cx.beginPath();for(let k=0;k<few;k++)if(K[k]===kind&&(Q[k]<=5)){if(tiny&&Q[k]<1.6)cx.rect(X[k]-Q[k],Y[k]-Q[k],2*Q[k],2*Q[k]);else{cx.moveTo(X[k]+Q[k],Y[k]);cx.arc(X[k],Y[k],Q[k],0,7)}}cx.globalAlpha=.85;cx.fillStyle=col(kind?'--hot':'--cool');cx.fill();
+    cx.globalAlpha=kind?.85:.55;for(let k=0;k<few;k++)if(K[k]===kind&&Q[k]>5){cx.beginPath();cx.arc(X[k],Y[k],Q[k],0,7);cx.fill()}}
+  cx.beginPath();for(let k=0;k<few;k++)if(K[k]===2){cx.moveTo(X[k]+Q[k],Y[k]);cx.arc(X[k],Y[k],Q[k],0,7)}cx.globalAlpha=.8;cx.lineWidth=1.2;cx.strokeStyle=col('--ink');cx.stroke();cx.globalAlpha=1}
+// If frames come late, draw fewer pixels. If that doesn't help, the drawing wasn't the problem, so go back.
+const gaps=[];let was=0,before=0;
+const pace=t=>{const g=t-was;was=t;if(g>250||g<=0)return;if(gaps.push(g)<24)return;const mid=gaps.sort((a,b)=>a-b)[12];gaps.length=0;if(before){if(mid>before*.87){tier=0;before=-1;return refit()}before=0}if(before>=0&&mid>24&&tier<2){before=mid;tier++;refit()}};
+const refit=()=>{for(const s of stages)if(s.fit())s.redraw()};
+
+const pts=B.who.map(([who,where],k)=>{let b=0;for(let j=1;j<M;j++)if(W[k*C+j]>W[k*C+b])b=j;return{k,who,where,main:B.names[b]}}),P=pts.length;
+const seats=seat(P),share=[new Float32Array(P*4),new Float32Array(P*4)];
+for(const p of pts){seats.put(p.k,group(p.main),owe[p.k]);for(let j=0;j<C;j++)share[j>>2][p.k*4+j%4]=W[p.k*C+j]/owe[p.k]}
+let mark=null,note='',move=Array(M).fill(0),shown=[...move],speed=[...move],trail=[...move],goal=1e8,goalAt=goal,moving=0,then=0,fresh=false,pull2=34,broke=0,won=false,wave=[0,0];
+const X=new Float32Array(P),Y=new Float32Array(P),Q=new Float32Array(P),K=new Uint8Array(P),AT=seats.out;
+function places(s){if(fresh)return;fresh=true;for(let k=0;k<P;k++){let risky=0;for(let j=0;j<M;j++)risky+=W[k*C+j]*(1+shown[j]);const cash=W[k*C+M],room=risky+cash,to=room<0?0:risky>0&&cash<0?1+cash/risky:9;K[k]=room<0?1:to<.6?0:9;const deep=Math.min(1,-room/Math.abs(cash||1)/.02),r=(room<0?.15+(AT[k*4+2]-.15)*deep*deep*(3-2*deep):near(Math.min(to*100,DEEP)))*s.R;X[k]=s.c+AT[k*4]*r;Y[k]=s.c+AT[k*4+1]*r;Q[k]=Math.max(1.2,AT[k*4+3]*s.R)}}
+const radar=stage($('scope'),SPOT+`void main(){vec3 h=spot(ma,mb);if(h.y<.5&&h.z>=.6){gone();return;}put(push(h.x),1.2);if(h.y>.5)c=vec4(mix(HOT,INK,.8*(1.-spot(la,lb).y)),.88);else c=vec4(COOL,(q.x>5.*v.z?.55:.85)*(1.-smoothstep(.57,.6,h.z)));}`,P,{p:[seats.out,4],a:[share[0],4],b:[share[1],4]},(cx,s)=>{places(s);flatDots(cx,P,X,Y,Q,K)},SPOT+TRAIL);
+radar.redraw=()=>{fresh=false;const u=shown.map(v=>1+v),l=trail.map(v=>1+v);radar.draw({ma:u.slice(0,4),mb:[...u.slice(4),1],la:l.slice(0,4),lb:[...l.slice(4),1],wave},1,tier<2&&trail.some((v,j)=>Math.abs(v-shown[j])>1e-4))};
+const ring=()=>{radar.tags();const o=radar.ox;if(wave[1]>0){const f=wave[1]/.05;o.strokeStyle=col('--hot');o.globalAlpha=f;o.lineWidth=1+7*f;o.beginPath();o.arc(radar.c,radar.c,wave[0]*radar.R,0,7);o.stroke();o.globalAlpha=1}
+  if(!mark)return;places(radar);const k=mark.k;if(K[k]===9)return;o.strokeStyle=col('--ink');o.lineWidth=2;o.beginPath();o.arc(X[k],Y[k],Q[k]+6,0,7);o.stroke();o.globalAlpha=.6;o.beginPath();o.moveTo(radar.c,radar.c);o.lineTo(X[k],Y[k]);o.stroke();o.globalAlpha=1};
+// Everything in the game follows the seven price moves on screen, so every in-between number is the true one for the prices shown.
+// The prices follow the chosen ones on a damped spring, solved exactly, so the speed is the same at any frame rate and it can be interrupted.
+function glide(t){pace(t);const dt=then?Math.max(0,Math.min(t-then,64))/1e3:.016,still=calm.matches,e=still?0:Math.exp(-pull2*dt),fade=still?1:1-Math.exp(-dt/.1);then=t;let far=0;
+  for(let j=0;j<M;j++){const o=shown[j]-move[j],g=speed[j]+pull2*o;shown[j]=move[j]+(o+g*dt)*e;speed[j]=(speed[j]-g*pull2*dt)*e;far=Math.max(far,Math.abs(shown[j]-move[j]),Math.abs(speed[j])/pull2);trail[j]+=(shown[j]-trail[j])*fade}
+  if(far<1e-4){shown=[...move];speed.fill(0)}goalAt*=(goal/goalAt)**fade;if(Math.abs(goalAt/goal-1)<.002)goalAt=goal;
+  const drift=trail.reduce((a,v,j)=>Math.max(a,Math.abs(v-shown[j])),0);if(drift<2e-4)trail=[...shown];
+  const past=won;won=tell();if(won&&!past&&!still){broke=t;$('sum').animate([{transform:'scale(1.09)'},{transform:'none'}],{duration:520,easing:'cubic-bezier(.2,.8,.2,1)'})}
+  const u=broke?(t-broke)/1e3:1,ringing=wave[1]>0;if(u<1)wave=[.15+.95*(1-(1-u)**3),.05*(1-u)**1.4];else{wave=[0,0];broke=0}
+  radar.redraw();if(mark||ringing||broke)ring();
+  if(far<1e-4&&drift<2e-4&&!broke&&goalAt===goal){moving=then=0;$('live').textContent=$('verdict').textContent}else moving=requestAnimationFrame(glide)}
+const cv=$('scope'),under=e=>{const b=cv.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;places(radar);let best=null,d=touch?26:14;for(let k=0;k<P;k++){if(K[k]===9)continue;const q=Math.hypot(X[k]-x,Y[k]-y)-(Q[k]>14?Q[k]*.7:0);if(q<d){d=q;best=pts[k]}}return best};
+cv.onpointermove=e=>{if(e.pointerType==='touch')return;const best=under(e);if(best!==mark){mark=best;ring()}if(best){const to=left(best.k,move);show(e,`${best.who} on ${best.where}\n${usd(owe[best.k])} of debt, mostly against ${full[best.main]}\n${to<=0?'Past its limit in this crash':`A further ${(to*100).toFixed(1)}% fall would reach it`}\nClick to aim at it`)}else hide()};
+cv.onpointerleave=()=>{mark=null;hide();ring()};
+let due=0;const ask=()=>due||=requestAnimationFrame(()=>{due=0;play()});
+const unpress=()=>{for(const b of $('tries').children)b.setAttribute('aria-pressed',false)};
+const set=(m,why='')=>{move=[...m];note=why;pull2=8.5;unpress();play()};
+const target=k=>{const m=aim(k),p=pts[k];hide();if(Math.min(...m)<-.95)return set(move,`No one-day move we would call possible reaches ${p.who}.`);set(m,`Aimed at ${p.who}, who owes ${usd(owe[k])}. This is the gentlest move that reaches that borrower.`)};
+cv.onclick=e=>{const p=under(e);if(p)target(p.k)};
+
+const KNOBS=[['Ether',[0]],['Bitcoin',[1]],['Altcoins',[2,3,4,5]],['Gold',[6]]],LOW=-60,HIGH=30,best=()=>D.nearest.paths.find(p=>p.target===goal);
+$('knobs').replaceChildren();const knobs=KNOBS.map(([name,js])=>{const row=document.createElement('label');row.className='knob';row.innerHTML=`<span>${name}</span><input type="range" min="${LOW}" max="${HIGH}" step="0.1"><b><span></span><small></small></b>`;
+  const input=row.children[1];input.oninput=()=>{for(const j of js)move[j]=+input.value/100;if(note)note='';pull2=34;ask()};input.onpointerdown=input.onkeydown=unpress;$('knobs').append(row);return{js,input,big:row.querySelector('b span'),small:row.querySelector('small')}});
+const put=(e,t)=>{if(e.last!==t){e.last=t;e.innerHTML=t}};
+// What the page says about the prices on screen right now.
+function tell(){
+  for(const{js,input,big,small}of knobs){const held=pull2>20&&document.activeElement===input,v=js.map(j=>(held?move:shown)[j]),mean=v.reduce((a,b)=>a+b)/v.length,one=Math.max(...v)-Math.min(...v)<.001,x=q=>Math.min(100,Math.max(0,(q-LOW)/(HIGH-LOW)*100)).toFixed(2)+'%';
+    if(!held&&Math.abs(input.value-mean*100)>.051)input.value=mean*100;input.style.setProperty('--lo',x(Math.min(0,mean*100)));input.style.setProperty('--hi',x(Math.max(0,mean*100)));
+    put(big,Math.abs(mean)>5e-5?sg(mean):'0%');put(small,js.length===1?'$'+num(Math.round(B.price[js[0]]*(1+mean))):one?'all four':'on average')}
+  const{debt,count}=past(shown),far=size(shown),done=debt>=goal,b=best();
+  put($('sum'),usd(debt));$('meter').style.transform=`scaleX(${Math.min(1,debt/goalAt)})`;
+  put($('verdict'),!far?`Drag a price, or ${touch?'tap':'click'} a dot to aim at it. Big dots are big loans.`:done?`Broken, by a crash <b>${far.toFixed(1)} times</b> a typical day. ${far<=b.distance*1.02?'We know of nothing gentler.':`Our best is <b>${b.distance.toFixed(1)}</b>. Can you get closer?`}`:`${many(count,'borrower')} past the limit. You need <b>${usd(goal-debt)}</b> more.`);
+  return done}
+function play(){const far=size(move),o=far?often(move):0;
+  put($('rare'),(note?note+' ':'')+(far?`${past(move).debt>=goal?'':`This crash is ${far.toFixed(1)} times a typical day. `}${o?`${pct(o).replace('<','&lt;')} of the past year's 24-hour windows went this far in this direction.`:'No 24-hour window in the past year went this far in this direction.'}`:'The dots are real borrowers on Ethereum. The centre is where their loans can be force-sold.'));
+  $('link').disabled=$('picture').disabled=!far;
+  if(!moving)moving=requestAnimationFrame(glide)}
+const goals=D.nearest.paths.filter(p=>[25e6,1e8,2.5e8,5e8].includes(p.target)).map(p=>p.target),short=v=>usd(v).replace(/\.0+(?=\D|$)/,'');
+let year2=()=>{};
+press($('goal'),goals.map(short),goals.indexOf(goal),i=>{goal=goals[i];play();year2()});
+const tries=[['Reset',()=>Array(M).fill(0)],...B.crashes.map(c=>[when(Date.parse(c.day+'T00:00Z'),'UTC',{day:'numeric',month:'short'}),()=>c.move]),['Our best',()=>B.names.map(n=>best().move[n]*(1+1e-4))]];
+press($('tries'),tries.map(t=>t[0]),-1,i=>{set(tries[i][1]());if(i)$('tries').children[i].setAttribute('aria-pressed',true)});
+// A challenge is the target and the move, so the link alone rebuilds it.
+const boast=()=>{const d=past(move).debt;return d>=goal?`I pushed ${usd(d)} of Ethereum loans past their limit with a crash ${size(move).toFixed(1)} times a typical day. Can you find a gentler one?`:`Can you break ${short(goal)} of Ethereum loans? I got to ${usd(d)}.`};
+const said=(b,t)=>{const own=b.dataset.t||=b.textContent;b.textContent=t;clearTimeout(b.wait);b.wait=setTimeout(()=>b.textContent=own,2000)};
+$('link').onclick=async e=>{const b=e.currentTarget,u=new URL(location.href);u.hash=`t=${goal/1e6}&b=${L.block}&m=${move.map(v=>Math.round(v*1e6)).join(',')}`;history.replaceState(null,'',u);
+  try{await navigator.clipboard.writeText(`${boast()}\n${u}`);said(b,'Copied')}catch{said(b,'Link is in the address bar')}};
+function card(){const c=document.createElement('canvas');c.width=1200;c.height=630;const x=c.getContext('2d'),f=(n,w=600)=>x.font=`${w} ${n}px Archivo,Arial,sans-serif`;x.fillStyle=col('--deep');x.fillRect(0,0,1200,630);shown=[...move];trail=[...move];wave=[0,0];mark=null;radar.redraw();ring();for(const p of[radar.plate,radar.cv,radar.over])x.drawImage(p,600,25,580,580);
+  x.fillStyle=col('--ink');f(30);x.fillText('Liquidation Radar',56,82);f(128,700);x.fontStretch='condensed';x.fillStyle=col('--hot');x.fillText(usd(past(move).debt),52,232);x.fontStretch='normal';x.fillStyle=col('--ink');f(29,500);x.fillText('of Ethereum loans past their limit in a',56,286);x.fillText(`crash ${size(move).toFixed(1)} times a typical day`,56,324);
+  f(24,500);KNOBS.forEach(([n,js],i)=>{const v=js.reduce((a,j)=>a+move[j],0)/js.length;x.fillStyle=col('--dim');x.fillText(n,56,392+i*38);x.fillStyle=col('--ink');x.fillText(v?sg(v):'0%',190,392+i*38)});
+  f(26);x.fillText('Can you find a gentler one?',56,576);x.fillStyle=col('--dim');f(16,400);x.fillText(`Borrowers at block ${num(L.block)}. Exposure, not a forecast.`,56,604);return c}
+$('picture').onclick=()=>card().toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='break-the-market.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)});
+function open2(){const h=new URLSearchParams(location.hash.slice(1)),m=(h.get('m')||'').split(',').map(v=>+v/1e6),t=+h.get('t')*1e6;if(m.length!==M||!m.every(v=>v>=-1&&v<=5))return;
+  const i=goals.indexOf(t);if(i>=0){goal=t;[...$('goal').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j))}set(m,+h.get('b')===L.block?'A challenge someone sent you.':'A challenge from an older record, so the totals may differ.')}
+radar.fit();play();open2();addEventListener('hashchange',open2);
+// The page opens with one real crash hitting today's borrowers, then hands over. Any touch ends it at once.
+if(!location.hash&&!calm.matches){const c=B.crashes.reduce((a,c)=>past(c.move).debt>past(a.move).debt?c:a),zero=Array(M).fill(0),day=when(Date.parse(c.day+'T00:00Z'),'UTC',{day:'numeric',month:'long',year:'numeric'}),wait=(ms,f)=>new Promise(r=>shows.push(setTimeout(r,ms))).then(f),shows=[];
+  const over=()=>{shows.forEach(clearTimeout);removeEventListener('pointerdown',stop,true);removeEventListener('keydown',stop,true)},stop=()=>{over();if(move.some(v=>v))set(zero)};addEventListener('pointerdown',stop,true);addEventListener('keydown',stop,true);
+  wait(900,()=>{if(scrollY<200){set(c.move,`This is the crash of ${day}, hitting the borrowers of today.`);wait(3600,()=>{over();set(zero)})}else over()})}
+// Everything below the game is drawn when it is about to be seen.
+const drawn=[],later=(id,f)=>{const go=new IntersectionObserver(e=>{if(!e.some(x=>x.isIntersecting))return;go.disconnect();drawn.push(f);f()},{rootMargin:'600px'});go.observe($(id))};
+</script>
+
+
+<section class="band later" id="repeat"><div class="in">
+<h2 id="yearTitle" style="max-width:34ch"></h2>
+<p class="dim">Each square is one day. We take the worst 24 hours of price moves ending on it and apply them to the borrowers in the latest record. One crash can light up two days in a row. Pick a day to load it in the game.</p>
+<div class="wide"><div id="year" style="min-width:680px"></div></div>
+<div class="steps" id="yearKey"></div>
+<details><summary>Show the ten worst days as a table</summary><div class="wide" id="yearTable"></div></details>
+</div></section>
+
+<section class="band later deep" id="film"><div class="in">
+<div class="hero turn">
+<div class="scope"><canvas id="reel" role="img" aria-label="The radar replaying a real crash. Borrowers drift to the centre as prices fall."></canvas></div>
+<div>
+<h2>Watch a real crash hit the radar</h2>
+<div class="pick" id="filmDays" role="group" aria-label="Crash day"></div>
+<p class="lead" style="margin-top:22px"><span id="filmTime"></span></p>
+<div class="big mid" id="filmSum"></div>
+<p class="lead">really liquidated so far</p>
+<div id="filmPrice" style="margin-top:20px"></div>
+<div class="play"><button id="play">Play</button><input type="range" id="seek" min="0" max="75" step="any" value="0" aria-label="Time of day"></div>
+<div class="key"><span><i class="dot" style="background:var(--cool)"></i>Still safe</span><span><i class="dot" style="background:var(--hot)"></i>Really liquidated</span><span><i class="dot open"></i>Past the line, not liquidated</span></div>
+</div></div>
+<p id="filmFact" style="margin-top:22px;max-width:80ch"></p>
+<p class="dim" style="max-width:100ch"><small>Dots are borrowers with at least $250K of debt, frozen as they stood the evening before, then moved only by on-chain pool prices every 20 minutes. Liquidations are the real ones, in the block they happened. Times are UTC.</small></p>
+</div></section>
+
+<section class="band later" id="wall"><div class="in">
+<h2 id="cliffTitle"></h2>
+<p class="dim" id="cliffText"></p>
+<div class="pick" id="cliffPick" role="group" aria-label="Asset that leads the fall" style="margin-bottom:24px"></div>
+<div id="cliff"></div>
+<details><summary>Show as a table</summary><div class="wide" id="cliffTable"></div></details>
+</div></section>
+
+<section class="band later deep" id="near"><div class="in">
+<h2>The shortest path to disaster</h2>
+<p>This is the answer to the game above. Prices never fall by the same amount together. So we search every mix of rises and falls for the least unusual one-day move that puts a chosen amount of debt past its limit.</p>
+<div class="pick" id="nearPick" role="group" aria-label="Debt past its limit"></div>
+<div class="hero even" style="margin-top:28px"><div id="nearChart"></div><div><p class="lead" id="nearSay"></p><p class="dim" id="nearMore" style="margin-top:16px"></p></div></div>
+<details><summary>How far must each asset fall if it leads and the others follow?</summary><div class="wide" id="nearTable"></div></details>
+<p class="dim" style="max-width:100ch"><small>“Unusual” is measured against the past year of daily pool-price moves, including how the assets move together. This describes the borrowers in the latest record. It is not a forecast, and it ignores anyone who repays in time.</small></p>
+</div></section>
+
+<section class="band later"><div class="in">
+<h2>The positions most worth watching over the next 24 hours</h2>
+<p class="dim">Ranked by odds times debt. Our odds come from 4,000 simulated price paths per run. “Past year” and “Random walk” are simpler methods we must beat, given the same position. “Aim” loads the gentlest price move that reaches that borrower.</p>
+<dl class="facts" id="facts" style="margin:26px 0 30px"></dl>
+<div class="wide" id="top"></div>
+</div></section>
+
+<section class="band later deep"><div class="in">
+<h2>What we can and can't claim so far</h2>
+<div class="split" id="claims"></div>
+<h3 style="margin-top:40px">Every hourly forecast, saved before its outcome</h3>
+<p class="dim" id="logText"></p>
+<div class="log" id="log"></div>
+<div class="key"><span><i style="background:var(--cool)"></i>Recorded</span><span><i style="background:var(--bad)"></i>Missed</span><span><i style="background:var(--lift)"></i>Still to come</span></div>
+</div></section>
+
+<section class="band later" id="race"><div class="in">
+<h2 id="raceTitle"></h2><p id="raceText"></p><div id="raceChart"></div>
+</div></section>
+
+<section class="band later deep" id="h3"><div class="in">
+<h2>What failed: our cascade model</h2>
+<p>We expected that modelling forced sales, where one liquidation pushes prices down into the next, would beat simply counting positions that crossed the line. The test and its kill rule were written first. The cascade model lost clearly, so we dropped it.</p>
+<div class="key"><span><i style="background:var(--a)"></i>Actually liquidated</span><span><i style="background:var(--b)"></i>Simple count</span><span><i style="background:var(--c)"></i>Cascade model, dropped</span></div>
+<div class="split" id="h3Days"></div>
+<div class="wide" id="h3Table" style="margin-top:28px"></div>
+<p class="dim"><small>Debt repaid per hour (UTC) on a log scale; anything under $1K is drawn at $1K. The simple count also overstated all three days. Prices for this replay: Binance Vision data, CC BY-NC-SA 4.0; the data is not included here.</small></p>
+<details><summary>Show every hour as a table</summary><div class="wide" id="h3Hours"></div></details>
+</div></section>
+
+<section class="band later"><div class="in">
+<h2>Where the debt sits</h2><div class="wide" id="markets"></div>
+<h3 style="margin-top:44px">Check it yourself</h3><div id="proof"></div>
+</div></section>
+<script type="application/json" id="more">/*MORE*/</script>
+<script type="text/plain" class="run">
+{
+Object.assign(D,JSON.parse($('more').textContent));
+const G=D.log;
+// The past year, day by day, against today's borrowers.
+const HEAT=[[0,'#23409c'],[1e6,'#566aa4'],[1.5e8,'#8b8f8c'],[2e8,'#c5ad62'],[3e8,'#ffd130']],heat=v=>HEAT.findLast(h=>v>=h[0])[1],date=(d,o)=>when(d*864e5,'UTC',o),dayMove=x=>Array.from(year.subarray(x.at*M,x.at*M+M),v=>v/1e4);
+const loadDay=x=>{set(dayMove(x),`The worst 24 hours ending on ${date(x.day,{dateStyle:'medium'})}, replayed on the latest borrowers.`);$('game').scrollIntoView({behavior:calm.matches?'auto':'smooth'})};
+let yearAt=0,told=null;
+year2=()=>{
+  const A=B.again,n=A.filter(x=>x.debt>=goal).length;
+  $('yearTitle').textContent=n?`${many(n,'day')} of the past ${A.length} would break ${short(goal)} of loans if ${n===1?'it':'they'} happened again`:`No day of the past ${A.length} would break ${short(goal)} of loans if it happened again`;
+  const W0=Math.max(680,$('year').clientWidth),row=d=>(d+3)%7,w0=Math.floor((A[0].day+3)/7),cols=Math.floor((A.at(-1).day+3)/7)-w0+1,l=38,c=(W0-l)/cols,t=24;let s='',last=-1;
+  for(const[i,n]of[[0,'Mon'],[2,'Wed'],[4,'Fri']])s+=`<text x="0" y="${t+i*c+c*.68}">${n}</text>`;
+  A.forEach((x,i)=>{const at=Math.floor((x.day+3)/7)-w0,X=l+at*c,Y=t+row(x.day)*c,m=new Date(x.day*864e5).getUTCMonth();if(m!==last&&at<cols-2){if(last>=0||i===0&&new Date(x.day*864e5).getUTCDate()<20)s+=`<text x="${X}" y="14">${date(x.day,{month:'short'})}</text>`;last=m}
+    s+=`<rect data-i="${i}" x="${X+1}" y="${Y+1}" width="${c-2}" height="${c-2}" rx="3" fill="${heat(x.debt)}"/>`});
+  if(yearAt!==W0){yearAt=W0;$('year').innerHTML=`<svg viewBox="0 0 ${W0} ${t+7*c}" role="img" aria-label="Calendar of the past year. Brighter days would push more debt past its limit today.">${s}</svg>`}
+  $('year').querySelectorAll('rect').forEach((e,i)=>e.classList.toggle('low',A[i].debt<goal));if(told===A)return;told=A;
+  $('yearTable').innerHTML=table(['Day (UTC)','Debt past its limit','Borrowers','Ether','Bitcoin',''],[...A].sort((a,b)=>b.debt-a.debt).slice(0,10).map(x=>{const m=dayMove(x);return[date(x.day,{dateStyle:'medium'}),usd(x.debt),num(x.count),sg(m[0]),sg(m[1]),`<button class="load" data-i="${A.indexOf(x)}">Load</button>`]}));
+};
+$('yearKey').innerHTML=HEAT.map(([v,c],i)=>`<i style="background:${c}"></i>${i?short(v)+(i===HEAT.length-1?' or more':' to '+short(HEAT[i+1][0])):'Under $1M'}`).join('')+'<span style="margin-left:14px">Faded days stay under your target.</span>';
+$('year').onpointermove=e=>{const i=e.target.dataset?.i;if(i===undefined)return hide();const x=B.again[i],m=dayMove(x);show(e,`${date(x.day,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}\n${usd(x.debt)} would pass its limit, ${many(x.count,'borrower')}\nEther ${sg(m[0])}, bitcoin ${sg(m[1])}`)};$('year').onpointerleave=hide;
+$('repeat').onclick=e=>{const i=e.target.dataset?.i;if(i!==undefined)loadDay(B.again[i])};
+
+let lead=0,tall=null;
+const LEADS=[['Ether',0],['Bitcoin',1],['Everything together',-1]];
+function cliff(){
+  const k0=LEADS[lead][1],dir=B.names.map((n,j)=>k0<0?-1:-B.cover[k0][j]/B.cover[k0][k0]),d=Array(60).fill(0),n=Array(60).fill(0),floor=.95/-Math.min(...dir);
+  for(let k=0;k<owe.length;k++){let m=W[k*C+M],slope=0;for(let j=0;j<M;j++){m+=W[k*C+j];slope+=W[k*C+j]*dir[j]}const far=slope<0?-m/slope:9;if(far<Math.min(.6,floor)){const i=Math.max(0,Math.floor(far*100));d[i]+=owe[k];n[i]++}}
+  const box=$('cliff'),W0=Math.max(320,box.clientWidth),H=W0<600?270:350,l=54,b=62,t=12,top=(m=>{const p=10**Math.floor(Math.log10(m));for(const k of[1,2,2.5,5,10])if(k*p>=m)return k*p})(Math.max(...d,1)),w=(W0-l)/60,y=v=>t+(H-b-t)*(1-v/top),price=i=>'$'+num(Math.round(B.price[k0]*(1-i/100))),dear=i=>k0<0?'':price(i);
+  const all=d.reduce((a,v)=>a+v,0),k=Math.max(0,d.findIndex(v=>v>=all/50)),m=d.indexOf(Math.max(...d));
+  let s='',run=0;for(let i=0;i<=4;i++){const v=top*i/4;s+=`<line x1="${l}" x2="${W0}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l-8}" y="${y(v)+5}" text-anchor="end">${v?usd(v).replace(/\.0+(?=[BMK])/,''):'$0'}</text>`}
+  const cum=d.map(v=>run+=v);
+  const shape=(f,i)=>{const h=f*(H-b-t),x=l+i*w+1,q=Math.max(1,w-2),r=Math.min(3,h,q/2),z=y(0);return h<.05?'':`M${x} ${z}V${z-h+r}q0 ${-r} ${r} ${-r}h${q-2*r}q${r} 0 ${r} ${r}V${z}z`},to=d.map(v=>v/top),from=tall||to;tall=[...from];
+  s+='<g class="bars">'+d.map((v,i)=>`<path fill="var(${i===k?'--hot':'--cool'})" d="${shape(from[i],i)}"/>`).join('')+'</g>';
+  d.forEach((v,i)=>{s+=`<rect data-k="${i}" x="${l+i*w}" y="${t}" width="${w}" height="${H-b-t}" fill="transparent"/>`});
+  for(let i=0;i<=60;i+=W0<600?20:10){const x=l+i*w,a=i===60?'end':i?'middle':'start';s+=`<text x="${x}" y="${H-b+20}" text-anchor="${a}" style="fill:var(--ink)">${k0<0?(i?'−':'')+i+'%':dear(i)}</text>`+(k0<0?'':`<text x="${x}" y="${H-b+38}" text-anchor="${a}">${i?'−':''}${i}%</text>`)}
+  const name=['ether','bitcoin','risky prices'][lead];
+  box.innerHTML=`<svg viewBox="0 0 ${W0} ${H}" role="img" aria-label="Debt that becomes liquidatable at each further one percent fall in ${name}">${s}</svg>`;
+  if(from!==to){const bars=[...box.querySelectorAll('.bars path')],lag=i=>i/60*.45;tween('cliff',760,u=>{const raw=1-Math.cbrt(1-u);for(let i=0;i<60;i++){const p=Math.min(1,Math.max(0,(raw-lag(i))/.55)),v=mix(from[i],to[i],1-(1-p)**3);if(v!==tall[i]){tall[i]=v;bars[i].setAttribute('d',shape(v,i))}}})}
+  box.onpointermove=e=>{const k=e.target.dataset?.k;if(k===undefined)return hide();show(e,`${k0<0?`Fall of ${k} to ${+k+1}%`:`${price(+k)} down to ${price(+k+1)} (−${k} to −${+k+1}%)`}\n${usd(d[k])} of debt, ${many(n[k],'borrower')}\n${usd(cum[k])} in total down to here`)};box.onpointerleave=hide;
+  $('cliffTitle').textContent=k0<0?`The nearest wall: ${usd(d[k])} if everything falls ${k} to ${k+1}%`:`The nearest wall: ${usd(d[k])} of loans if ${name} drops to ${price(k+1)}`;
+  $('cliffText').textContent=`${k0<0?'':`${LEADS[lead][0]} was ${price(0)} in this record. Other prices follow it by their usual amount. `}Each bar is debt that newly passes its limit at one more percent down. The nearest wall is the first bar with at least 2% of the debt shown. The biggest is ${usd(d[m])}, ${k0<0?`after a ${m} to ${m+1}% fall`:`between ${price(m)} and ${price(m+1)}`}.`;
+  $('cliffTable').innerHTML=table([k0<0?'Fall':'Price','Debt','Borrowers','Total down to here'],d.map((v,i)=>[k0<0?`${i} to ${i+1}%`:`${price(i)} to ${price(i+1)}`,usd(v),num(n[i]),usd(cum[i])]));
+}
+press($('cliffPick'),LEADS.map(x=>x[0]),0,i=>{lead=i;cliff()});
+
+$('facts').innerHTML=[['Borrowers watched',num(L.positions)],['Debt covered',usd(L.debt_usd)],['Liquidations expected in 24 hours',L.expected_24h.toFixed(1)],['Debt times odds, 24 hours',usd(D.at_risk)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+const find=r=>pts.find(p=>p.who===r.who&&p.where===r.where&&Math.abs(owe[p.k]-r.debt)<=1);
+$('top').onclick=e=>{const i=e.target.dataset?.aim;if(i!==undefined){target(find(D.top[i]).k);$('game').scrollIntoView({behavior:calm.matches?'auto':'smooth'})}};
+const most=Math.max(...D.top.map(r=>r.h24),.01);
+$('top').innerHTML=table(['Borrower','Market','Main asset','Our odds, 24 h','Past year','Random walk','Our odds, 1 h','Debt','Fall needed','Health factor'],
+ D.top.map((r,i)=>[`<code>${r.who}</code>${find(r)?` <button class="load" data-aim="${i}">Aim</button>`:''}`,r.where,r.main,`<span class="bar" style="width:${Math.max(2,r.h24/most*90)}px"></span>${pct(r.h24)}`,pct(r.clim),pct(r.gbm),pct(r.h1),usd(r.debt),r.fall===null?'None':r.fall<0?`Rise of ${pct(-r.fall)}`:pct(r.fall),r.health.toFixed(3)]),4,i=>`data-i="${i}"`);
+for(const tr of $('top').querySelectorAll('tr[data-i]')){tr.onpointerenter=()=>{const r=D.top[tr.dataset.i];mark=find(r)||null;ring()};tr.onpointerleave=()=>{mark=null;ring()}}
+const hi=Math.max(...D.markets.map(m=>m.debt));
+$('markets').innerHTML=table(['Market','Debt','Borrowers','Expected liquidations, 24 hours','Debt times odds'],D.markets.map(m=>[m.name,`<span class="bar" style="background:var(--cool);width:${Math.max(2,m.debt/hi*180)}px"></span>${usd(m.debt)}`,num(m.positions),m.odds.toFixed(2),usd(m.risk)]),2);
+
+let path=()=>{};
+if(D.films)later('film',()=>{
+  const clock=(f,i)=>when((f.start+i*f.step)*1e3,'UTC',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})+' UTC';
+  // Needed fall in quarter percents, stored as the change from the step before.
+  const load=f=>{if(f.raw)return f;const n=f.dots.length,s=f.steps,raw=bytes(f.need),st=seat(n),hit=new Float32Array(n);for(let k=0;k<n;k++){for(let i=1;i<s;i++)raw[k*s+i]+=raw[k*s+i-1];const[m,debt,h]=f.dots[k];st.put(k,group(m),debt);hit[k]=h===null?1e6:h}return Object.assign(f,{raw,seat:st.out,hit,n})};
+  let f=load(D.films[0]),at=0,run=0,last=0,seenAt='';
+  const n=Math.max(...D.films.map(f=>f.dots.length)),x=new Float32Array(n),y=new Float32Array(n),q=new Float32Array(n),kind=new Uint8Array(n);
+  const step=()=>{const i=Math.min(Math.floor(at),f.steps-2);return[i,at-i]},place=v=>.15+.85*Math.min(v/4,60)/60;
+  const s=stage($('reel'),`attribute float n0,n1,hit;uniform float at,mixing,pass;float place(float n){return n<.5?p.z:.15+.85*min(n/4.,60.)/60.;}
+void main(){float age=at-hit;bool dead=age>=0.;if(pass>.5){if(!dead||age>=3.){gone();return;}}else if(n0>240.&&n1>240.){gone();return;}
+put(mix(place(n0),place(n1),mixing),1.4);if(pass>.5){q=vec2(q.x+age*11.*v.z,2.*v.z);gl_PointSize=2.*q.x+2.;c=vec4(HOT,.8*(1.-age/3.));}
+else if(dead)c=vec4(HOT,.85);else if(n0<.5){c=vec4(INK,.8);q.y=1.2*v.z;}else c=vec4(COOL,q.x>5.*v.z?.55:.85);}`,f.n,{p:[f.seat,4],hit:[f.hit,1]},(cx,s)=>{const[i,m]=step();
+    for(let k=0;k<f.n;k++){const a=f.raw[k*f.steps+i],b=f.raw[k*f.steps+i+1],z=v=>v?place(v):f.seat[k*4+2],r=(z(a)+(z(b)-z(a))*m)*s.R;x[k]=s.c+f.seat[k*4]*r;y[k]=s.c+f.seat[k*4+1]*r;q[k]=Math.max(1.4,f.seat[k*4+3]*s.R)*(1-(s.hide||0));kind[k]=a>240&&b>240?9:at>=f.hit[k]?1:a?0:2}
+    flatDots(cx,f.n,x,y,q,kind);cx.strokeStyle=col('--hot');cx.lineWidth=2;for(let k=0;k<f.n;k++){const age=at-f.hit[k];if(age>=0&&age<3&&kind[k]!==9){cx.globalAlpha=.8*(1-age/3);cx.beginPath();cx.arc(x[k],y[k],q[k]+age*11,0,7);cx.stroke()}}cx.globalAlpha=1});
+  let need=null;const feed=()=>{const gl=s.gl;if(!gl)return;s.count=f.n;s.load({p:[f.seat,4],hit:[f.hit,1]});need=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,need);gl.bufferData(gl.ARRAY_BUFFER,f.raw,gl.STATIC_DRAW)};
+  const cues=()=>{const text=clock(f,Math.round(at)),sum=usd(f.liquidated[Math.floor(at)]);if(text!==seenAt){seenAt=text;$('filmTime').textContent=text;$('seek').setAttribute('aria-valuetext',text)}put($('filmSum'),sum);
+    $('seek').value=at;$('seek').style.setProperty('--at',at/(f.steps-1)*100+'%');$('now').setAttribute('transform',`translate(${f.x(at)} 0)`)};
+  s.again=feed;s.redraw=()=>{const[i,m]=step(),gl=s.gl;if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,need);['n0','n1'].forEach((v,j)=>{const w=s.where(v);gl.enableVertexAttribArray(w);gl.vertexAttribPointer(w,1,gl.UNSIGNED_BYTE,false,f.steps,i+j)})}s.draw({at,mixing:m},2)};
+  const frame=()=>{s.redraw();cues()};
+  let drawnP=null;const spark=(u=1)=>{const g=drawnP||f.prices,P={};for(const k of['ETH','BTC'])P[k]=f.prices[k].map((v,i)=>mix(g[k][Math.round(i*(g[k].length-1)/(f.prices[k].length-1))],v,u));if(u===1)drawnP=f.prices;const W=440,H=110,l=46,lo=Math.min(...P.ETH,...P.BTC),y=v=>8+(H-30)*(1-(v-lo)/(1.02-lo)),x=i=>l+(W-l-34)*i/(f.steps-1);
+    const line=(k,c)=>`<polyline fill="none" stroke="var(${c})" stroke-width="2" points="${P[k].map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`,e=P.ETH.at(-1),b=P.BTC.at(-1);let ye=y(e),yb=y(b);if(Math.abs(ye-yb)<15){const m=(ye+yb)/2;[ye,yb]=ye>yb?[m+8,m-8]:[m-8,m+8]}
+    $('filmPrice').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="ETH and BTC prices during the day">${[1,lo].map(v=>`<line x1="${l}" x2="${W-34}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l-8}" y="${y(v)+5}" text-anchor="end">${v===1?'0%':'−'+Math.round(100-v*100)+'%'}</text>`).join('')}${line('ETH','--ink')}${line('BTC','--cool')}<text x="${W-30}" y="${ye+5}">ETH</text><text x="${W-30}" y="${yb+5}">BTC</text><line id="now" y1="4" y2="${H-18}" stroke="var(--ink)" stroke-width="2"/></svg>`;f.x=x};
+  const stop=()=>{run=0;$('play').textContent=at>=f.steps-1?'Replay':'Play'};
+  const tick=t=>{if(!run)return;pace(t);at=Math.min(f.steps-1,at+Math.max(0,Math.min(t-last,100))/1e3*5);last=t;frame();at>=f.steps-1?stop():requestAnimationFrame(tick)};
+  const begin=()=>{run=1;last=performance.now();$('play').textContent='Pause';requestAnimationFrame(tick)},rewind=(to,done)=>{const a=at;tween('film',300+a*5,u=>{at=a*(1-u);to?.(u);frame()},done)};
+  $('play').onclick=()=>{finish('film');if(run)return stop();at>=f.steps-1?rewind(null,begin):begin()};
+  let wait=0;$('seek').oninput=e=>{const v=e.target.value;finish('film');e.target.value=v;at=+e.target.value;stop();wait||=requestAnimationFrame(()=>{wait=0;frame()})};
+  new IntersectionObserver(e=>{if(!e[0].isIntersecting&&run)stop()}).observe($('reel'));
+  const choose=i=>{f=load(D.films[i]);at=0;stop();$('seek').max=f.steps-1;spark(drawnP&&!calm.matches?0:1);feed();s.fit();frame();if(drawnP!==f.prices)tween('film',420,u=>{s.hide=1-u;spark(u);frame()});const out=f.crossed-f.crossed_hit;
+    $('filmFact').innerHTML=`Of ${num(f.crossed)} Aave borrowers whose limit was crossed on pool prices, <b>${pct(f.crossed_hit/f.crossed)}</b> were liquidated. `+(f.escaped_acted===null?'':`Of the ${num(out)} who got away, ${pct(f.escaped_acted/out)} had debt repaid or collateral added that day, against ${pct(f.calm_acted/f.calm)} of borrowers who never crossed. A crash is a race between the price and the owner.`)};
+  press($('filmDays'),D.films.map(f=>when(Date.parse(f.day+'T00:00Z'),'UTC',{dateStyle:'medium'})),0,i=>{finish('film');stop();rewind(u=>s.hide=Math.max(0,u*2-1),()=>choose(i))});choose(0);
+});else $('film').remove();
+if(D.nearest){
+  const N=D.nearest.paths;let k=Math.max(0,N.findIndex(p=>p.target===1e8));
+  // What is on screen: the seven moves, the axis and the two numbers, so a new target starts from there.
+  let on=null;const paint=o=>{const W=Math.max(300,$('nearChart').clientWidth),h=40,l=76,zero=mix(W-6,l+(W-l)*.45,o.up),span=mix(W-l,(W-l)*.45,o.up)-70,m=Object.keys(N[0].move);
+    $('nearChart').innerHTML=`<svg viewBox="0 0 ${W} ${h*m.length}" role="img" aria-label="Price move of each asset on the shortest path">${m.map((n,i)=>{const v=o.v[i],w=Math.max(4,Math.abs(v)/o.big*span),y=i*h+8,s=v<0?-1:1;return`<text x="0" y="${y+17}" style="fill:var(--ink);font-size:16px">${full[n]}</text><path fill="var(--cool)" d="M${zero} ${y}h${s*(w-4)}q${s*4} 0 ${s*4} 4v16q0 4 ${-s*4} 4h${-s*(w-4)}z"/><text x="${zero+s*(w+8)}" y="${y+17}" text-anchor="${v<0?'end':'start'}" style="fill:var(--ink);font-size:16px;font-variant-numeric:tabular-nums">${sg(v)}</text>`}).join('')}<line x1="${zero}" x2="${zero}" y1="0" y2="${h*m.length}" stroke="var(--dim)"/></svg>`;
+    $('nearSay').innerHTML=`This move puts <b>${usd(o.debt)}</b> past its limit across ${many(Math.round(o.count),'position')}. It is <b>${o.distance.toFixed(1)} times</b> a typical day's swing.`};
+  path=()=>{const p=N[k],v=Object.values(p.move),to={v,big:Math.max(...v.map(Math.abs)),up:v.some(x=>x>.0005)?1:0,debt:p.debt,count:p.count,distance:p.distance},was=on;
+    if(was)tween('near',620,u=>paint(on=Object.fromEntries(Object.entries(to).map(([n,x])=>[n,n==='v'?x.map((y,i)=>mix(was.v[i],y,u)):mix(was[n],x,u)]))));else paint(on=to);
+    $('nearMore').textContent=(p.seen?`Over the past year, ${pct(p.seen)} of 24-hour windows went at least this far in this direction.`:`No 24-hour window in the past year went this far in this direction.`)+(p.largest>p.debt*.4?` One borrower alone holds ${usd(p.largest)} of it.`:'')+(p.joint_distance?` An equal fall in every asset, gold included, would also get there at ${pct(p.joint_fall)}, but that is ${p.joint_distance.toFixed(1)} times a typical swing, because gold rarely falls with the rest.`:'');
+    $('nearTable').innerHTML=table(['Leader','Move needed','Times a typical day','Share of past-year windows'],D.nearest.led_by[p.target].map(r=>[full[r.asset],sg(r.move),r.sigmas.toFixed(1),r.seen?pct(r.seen):'Never']))};
+  press($('nearPick'),N.map(p=>usd(p.target).replace(/\.0+/,'')),k,i=>{k=i;path()});later('near',path);
+}else $('near').remove();
+
+const claim=(cls,icon,state,title,text)=>`<div><span class="state ${cls}">${icon} ${state}</span><h3>${title}</h3><p class="dim">${text}</p></div>`;
+const race=D.race&&D.race.all;
+$('claims').innerHTML=claim('wait','◷','Not scored yet','Are the live odds any good?',`Scored once, after ${sgt(D.end)}, by rules written before the first record. No accuracy is claimed until then.`)
+ +(race?claim(race.pass?'yes':'no',race.pass?'✓':'✕',race.pass?'Passed its test':'Failed its test','Does modelling the owner\'s next move help?',`Tested once on months the model had never seen. Details below.`)
+  :claim('wait','◷','Test not run yet','Does modelling the owner\'s next move help?','Our race model asks whether the price or the owner acts first. Its rules are fixed; the result will appear here either way.'))
+ +claim('no','✕','Failed and dropped','Can we model cascades?','It lost to a simple count on past crashes. The numbers are shown below.');
+const H=3600,DAY=24*H,off=8*H,d0=Math.floor((G.first+off)/DAY),d1=Math.floor((D.end+off-1)/DAY),ok=new Set(D.stamps.map(t=>Math.floor(t/H))),h0=Math.floor(G.first/H),h1=Math.floor(G.last/H);
+let cells='<b></b>'+[...Array(24).keys()].map(h=>`<span>${h%6?'':h}</span>`).join('');
+for(let d=d0;d<=d1;d++){cells+=`<b>${when(d*DAY*1e3,'UTC',{day:'numeric',month:'short'})}</b>`;for(let h=0;h<24;h++){const k=(d*DAY-off)/H+h,c=ok.has(k)?'ok':k<h0||k*H>=D.end?'na':k<h1?'gone':'';cells+=`<i class="${c}" title="${h}:00 SGT, ${{ok:'recorded',na:'outside the sample',gone:'missed'}[c]||'still to come'}"></i>`}}
+$('log').innerHTML=cells;
+$('logText').textContent=`${many(G.records,'record')} so far, ${G.missing.length?many(G.missing.length,'hour')+' missed':'none missed'}. Each row is a day and each cell an hour, Singapore time.`;
+
+if(!D.race)$('race').remove();
+if(D.h3){
+  const say=d=>[many(d.hours,'hour'),d.median_error.static.toFixed(2),d.median_error.fixed.toFixed(2)],days=Object.keys(D.h3.by_day),day=k=>when(Date.parse(k+'T00:00Z'),'UTC',{dateStyle:'medium'});
+  const of=k=>D.h3.hours.filter(h=>!k||h.day===k),sum=(k,m)=>usd(of(k).reduce((s,h)=>s+h[m],0)),row=(n,k,d)=>[n,sum(k,'observed'),sum(k,'static'),sum(k,'fixed'),...say(d)];
+  $('h3Table').innerHTML=table(['','Liquidated','Simple count said','Cascade model said','Hours scored','Median log error, count','Median log error, cascade'],[...days.map(k=>row(day(k),k,D.h3.by_day[k])),row('All three days','',D.h3.all)]);
+  const Q=[['observed','--a','Actually liquidated'],['static','--b','Simple count'],['fixed','--c','Cascade model']];
+  for(const k of days){const r=of(k),W=380,H=250,l=52,b=28,t=8,x=i=>l+(W-l-8)*i/23,y=v=>t+(H-b-t)*(1-(Math.log10(Math.max(v,1e3))-3)/7);let s='';
+    for(let e=3;e<=10;e++)s+=`<line x1="${l}" x2="${W-8}" y1="${y(10**e)}" y2="${y(10**e)}" stroke="var(--line)"/>`+(e%2?`<text x="${l-8}" y="${y(10**e)+5}" text-anchor="end">${{3:'$1K',5:'$100K',7:'$10M',9:'$1B'}[e]}</text>`:'');
+    for(const i of[0,6,12,18])s+=`<text x="${x(i)}" y="${H-4}" text-anchor="middle">${i}:00</text>`;
+    for(const[m,c]of Q)s+=`<polyline fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round" points="${r.map((h,i)=>x(i)+','+y(h[m])).join(' ')}"/>`;
+    s+=`<line class="at" y1="${t}" y2="${H-b}" stroke="var(--ink)" opacity="0"/>`;
+    r.forEach((h,i)=>s+=`<rect data-k="${i}" x="${x(i)-7}" y="${t}" width="15" height="${H-b-t}" fill="transparent"/>`);
+    const box=document.createElement('div');box.innerHTML=`<h3>${day(k)}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hourly liquidations on ${day(k)}">${s}</svg>`;$('h3Days').append(box);
+    const line=box.querySelector('.at');box.onpointermove=e=>{const i=e.target.dataset?.k;if(i===undefined)return;line.setAttribute('x1',x(+i));line.setAttribute('x2',x(+i));line.setAttribute('opacity',.6);show(e,`${i}:00 UTC\n`+Q.map(([m,,n])=>`${n}: ${usd(r[i][m])}`).join('\n'))};box.onpointerleave=()=>{hide();line.setAttribute('opacity',0)}}
+  $('h3Hours').innerHTML=table(['Day','Hour (UTC)','Liquidated','Simple count','Cascade'],D.h3.hours.map(h=>[day(h.day),h.hour+':00',usd(h.observed),usd(h.static),usd(h.fixed)]),2);
+}else $('h3').remove();
+$('proof').innerHTML=`<p>Debt added up over every borrower matches each protocol's own total; the largest difference in any asset is ${D.gap<.01?'under $0.01':usd(D.gap)}. Each record stores the hash of the one before it, and this page is only built if the whole chain checks out.</p>
+<p class="dim">Pre-registration <code>${L.preregistration}</code><br>Code <code>${L.code}</code><br>Page built ${sgt(D.built)}</p>`;
+later('wall',cliff);later('repeat',()=>{year2();const w=$('year').parentNode;w.scrollLeft=w.scrollWidth});
+// Redraw only when the width changes, and only what has been on screen.
+let wide=innerWidth;new ResizeObserver(()=>{const w=document.body.clientWidth;if(w===wide)return;wide=w;refit();for(const f of drawn)f()}).observe(document.body);
+document.fonts?.ready.then(()=>{for(const s of stages)if(s.S){s.S=0;if(s.fit())s.redraw()}});
+}
+</script>
+<script>
+// Paint the page first, then start it.
+{let on=0;const go=()=>{if(on++)return;for(const s of document.querySelectorAll('script.run')){const n=document.createElement('script');n.textContent=s.textContent;s.replaceWith(n)}};requestAnimationFrame(()=>setTimeout(go));setTimeout(go,400)}
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+"""Build the subnet page: a saved reading, the storage keys a browser needs to read the chain itself, and the checks on past removals."""
+from __future__ import annotations
+
+import base64
+import gzip
+import hashlib
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+from radar import miners, subnet_feeds, subnets, timelock
+from radar.substrate import URLS, Chain, twox
+
+HERE = Path(__file__).parent
+ROOT = Path("data/subnets")
+OUT = Path("dashboard/subnets.html")
+TOP = 160
+P = subnets.PALLET
+MAPS = {"added": "NetworksAdded", "tao": "SubnetTAO", "alpha": "SubnetAlphaIn", "held": "SubnetAlphaOut", "protocol": "SubnetProtocolAlpha", "slow": "SubnetMovingPrice",
+        "born": "NetworkRegisteredAt", "first": "FirstEmissionBlockNumber", "halving": "EMAPriceHalvingBlocks", "who": "SubnetIdentitiesV3"}
+ONES = {"limit": "SubnetLimit", "immunity": "NetworkImmunityPeriod", "gap": "NetworkRateLimit", "last": "NetworkLastLockCost", "fall": "NetworkLockReductionInterval", "issued": "TotalIssuance",
+        "min": "NetworkMinLockCost", "weight": "SubnetMovingAlpha", "fresh": "NetworkRegistrationStartBlock", "dollar": "TaoUsdPrice"}
+
+
+def keys(chain: Chain) -> dict:
+    ids = [n.to_bytes(2, "little") for n in range(1, TOP + 1)]
+    maps = {name: chain._prefix(P, item) for name, item in MAPS.items()} | {"quote": chain._prefix("Swap", "SwapBalancer")}
+    ones = {name: chain._prefix(P, item) for name, item in ONES.items()} | {"lastBlock": chain._prefix(P, "LastRateLimitedBlock") + "02"}
+    usual = int.from_bytes(chain.meta.storage[P, "EMAPriceHalvingBlocks"]["default"], "little")
+    return {"maps": maps, "ones": ones, "halving": usual,
+            "mix": {"quote": [twox(k, 64).hex() for k in ids], "who": [hashlib.blake2b(k, digest_size=16).digest().hex() for k in ids]}}
+
+
+def raw(chain: Chain, k: dict) -> list:
+    every = [p + (k["mix"][name][n - 1] if name in k["mix"] else "") + n.to_bytes(2, "little").hex() for name, p in k["maps"].items() for n in range(1, TOP + 1)]
+    return chain.ask("state_queryStorageAt", every + list(k["ones"].values()), chain.hash)[0]["changes"]
+
+
+def record(net: subnets.Network) -> dict:
+    r = lambda x, d=9: [None if np.isnan(v) else round(float(v), d) for v in x]
+    whole = lambda x: [None if np.isnan(v) else int(v) for v in x]
+    return {"block": net.block, "time": int(time.time()), "id": whole(net.netuid), "name": net.name, "tao": r(net.tao), "alpha": r(net.alpha), "held": r(net.held),
+            "protocol": r(net.protocol), "quote": r(net.quote, 15), "slow": r(net.slow, 12), "born": whole(net.born), "started": whole(net.started),
+            "halving": whole(net.halving), "limit": net.limit, "immunity": net.immunity, "gap": net.gap, "last": net.last_lock, "lastBlock": net.last_lock_block,
+            "fall": net.lock_fall, "min": net.min_lock, "weight": net.weight, "fresh": net.fresh_from, "dollar": net.dollar}
+
+
+def past() -> dict | None:
+    path = ROOT / "handovers.json"
+    if not (ROOT / "done").exists():
+        return None
+    rows, start = [r for r in json.loads(path.read_text()) if r["before"]], int((ROOT / "done").read_text())
+    saved = json.loads((ROOT / "record.json").read_text())["record"]
+    month = time.strftime("%B %Y", time.gmtime(saved["time"] - (saved["block"] - start) * 12))
+    right = sum(r["rank"] == 1 for r in rows)
+    text = (f"We walked back through every subnet number that changed hands since block {start:,}, in {month}. {len(rows)} subnets were removed. "
+            f"One block before each removal we asked the chain's own rule who should go.")
+    out = {"right": right, "total": len(rows), "text": text}
+    test = ROOT / "backtest.json"
+    if test.exists():
+        score = json.loads(test.read_text())["score"]
+        out["score"] = [{"days": int(d)} | s for d, s in score.items()]
+        good = [d for d, s in score.items() if s["pass"]]
+        out["text"] += (" Knowing days ahead is harder. The table asks the same question earlier, with today's order and with our projection, which holds market prices still. "
+                        + (f"The projection passed its test at {', '.join(good)} days." if good else "The projection did not beat simply reading today's order."))
+    return out
+
+
+def sealed(count: int = 6) -> dict | None:
+    """A few of the latest sealed forecasts, spread over their opening times. Only distinct, valid ones among those already open."""
+    files = sorted(miners.HOME.glob("*.json.gz"))
+    if not files:
+        return None
+    batch = json.loads(gzip.decompress(files[-1].read_bytes()))
+    log = [json.loads(line) for line in (miners.HOME / "log.jsonl").read_text().splitlines()]
+    opened = {r["hk"]: r for r in map(json.loads, (miners.HOME / "opened.jsonl").read_text().splitlines()) if r["file"] == files[-1].name}
+    ready, seen = [], set()
+    for p in batch:
+        said = opened.get(p["hk"], {}).get("btc")
+        if said and tuple(said) not in seen:
+            seen.add(tuple(said))
+            ready.append(p)
+    later = sorted((p for p in batch if p["hk"] not in opened), key=lambda p: p["round"])
+    spread = lambda rows, n: [rows[i] for i in sorted({round(k * (len(rows) - 1) / max(n - 1, 1)) for k in range(n)})] if rows else []
+    pack = lambda h: base64.b64encode(bytes.fromhex(h)).decode()
+    chosen = spread(ready, count // 2) + spread(later, count - count // 2)
+    return {"saved": log[-1]["saved"], "miners": len(batch), "batches": len(log), "hash": log[-1]["sha256"],
+            "list": [{"hk": p["hk"], "round": p["round"], "opens": timelock.opens_at(p["round"]), "owner": p["owner"], "pke": p["pke"],
+                      "lock": pack(p["time"]), "nonce": pack(p["nonce"]), "text": pack(p["text"])} for p in chosen]}
+
+
+def build(saved: bool = False) -> None:
+    path = ROOT / "record.json"
+    if saved:
+        data = json.loads(path.read_text())
+    else:
+        chain = Chain()
+        k = keys(chain)
+        net = subnets.read(chain)
+        free = max(net.limit - net.count, 0)
+        first = np.ceil(subnets.soonest(net) / subnets.DAY * 2) / 2
+        days = np.unique(np.concatenate([[first], np.arange(np.ceil(first), 61)]))
+        plans = subnets.cheapest(net, free + 1, days)
+        data = {"record": record(net), "keys": k, "top": TOP, "urls": [miners.SUBNET_RPC, *URLS],
+                "cost": {"block": net.block, "count": free + 1, "plans": [{"days": float(d), "total": round(p[0], 1), "when": p[1]} for d, p in zip(days, plans) if p]}}
+        data["feeds"] = subnet_feeds.read(net.block)
+        path.write_text(json.dumps(data))
+        (ROOT / "raw.json").write_text(json.dumps({"block": net.block, "changes": raw(chain, k)}))
+    checked = ROOT / "lock.json"
+    if checked.exists():
+        data["cost"] |= {k: v for k, v in json.loads(checked.read_text()).items() if k in ("checked", "tried")}
+    page = (HERE / "subnets.html").read_text(encoding="utf8")
+    style = re.search(r"<style>(.*?)</style>", (HERE / "dashboard.html").read_text(encoding="utf8"), re.S)[1]
+    text = json.dumps(data | {"past": past(), "sealed": sealed(), "beacon": miners.DRAND, "risk": subnet_feeds.RISK}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    OUT.write_text(page.replace("/*STYLE*/", style.strip()).replace("/*OPENER*/", (HERE / "opener.js").read_text(encoding="utf8")).replace("/*DATA*/", text), encoding="utf8")
+    print(f"{OUT}: {OUT.stat().st_size / 1024:.0f} KB at block {data['record']['block']:,}")
+
+
+if __name__ == "__main__":
+    build("saved" in sys.argv)

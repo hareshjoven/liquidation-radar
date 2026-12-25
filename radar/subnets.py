@@ -1,0 +1,212 @@
+"""How far each Bittensor subnet is from being removed, and what its removal would pay.
+
+When the network is full, registering a subnet removes the one with the lowest slow price. So removal needs three things: a full
+network, the lowest slow price, and no newcomer's protection. Each is computed here from the chain's own storage and rules
+(RaoFoundation/subtensor: coinbase/root.rs get_network_to_prune, staking/stake_utils.rs moving_price_step_with, swap/balancer.rs).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from radar.substrate import Bytes, Chain
+
+TAO = 1e9
+DAY = 7200  # blocks
+PALLET = "SubtensorModule"
+
+
+def fixed(x) -> float:
+    return x["bits"] / 2**32 if isinstance(x, dict) else float(x)
+
+
+def text(x) -> str:
+    return bytes.fromhex(x[2:]).decode("utf8", "replace").strip() if x else ""
+
+
+@dataclass
+class Network:
+    block: int
+    limit: int
+    immunity: int
+    gap: int                # fewest blocks between two registrations
+    last_lock: float        # TAO
+    last_lock_block: int
+    lock_fall: int          # blocks for the price to fall by one last_lock
+    min_lock: float
+    weight: float           # weight of today's price in the slow price, each block
+    fresh_from: int         # subnets registered from here on also count the pool's own alpha at removal
+    netuid: np.ndarray
+    name: list[str]
+    tao: np.ndarray         # TAO in the pool, which is also the pot at removal
+    alpha: np.ndarray       # alpha in the pool
+    held: np.ndarray        # alpha held outside the pool
+    protocol: np.ndarray
+    quote: np.ndarray       # the pool's TAO weight
+    slow: np.ndarray        # the price that decides who goes
+    born: np.ndarray
+    started: np.ndarray     # block of the start call, nan if it never came
+    halving: np.ndarray
+    dollar: float = 0.0
+
+    @property
+    def weight_log(self) -> float:
+        return np.log1p(-self.weight)
+
+    @property
+    def price(self) -> np.ndarray:
+        return (1 - self.quote) / self.quote * self.tao / self.alpha
+
+    @property
+    def count(self) -> int:
+        return len(self.netuid)
+
+    def protected(self, at: int | None = None) -> np.ndarray:
+        return (self.block if at is None else at) < self.born + self.immunity
+
+
+def reward(issued: float) -> float:
+    """TAO minted each block: one at first, halved each time half of what was left of the 21 million has been issued."""
+    return 0.5 ** np.floor(-np.log2(1 - issued / 21e6))
+
+
+def read(chain: Chain) -> Network:
+    value = lambda item: chain.value(PALLET, item)
+    table = lambda item: chain.table(PALLET, item)
+    default = lambda item: chain.meta.decode(chain.meta.storage[PALLET, item]["value"], Bytes(chain.meta.storage[PALLET, item]["default"]))
+    added, tao, alpha, held = table("NetworksAdded"), table("SubnetTAO"), table("SubnetAlphaIn"), table("SubnetAlphaOut")
+    protocol, slow, born, first = table("SubnetProtocolAlpha"), table("SubnetMovingPrice"), table("NetworkRegisteredAt"), table("FirstEmissionBlockNumber")
+    halving, who, pools = table("EMAPriceHalvingBlocks"), table("SubnetIdentitiesV3"), chain.table("Swap", "SwapBalancer")
+    kind, usual = table("SubnetMechanism"), default("EMAPriceHalvingBlocks")
+    ids = sorted(n for n, on in added.items() if on and n)
+    if any(kind.get(n) != 1 for n in ids):
+        raise ValueError("a subnet without a market price is not covered")
+    row = lambda t, scale=1.0, empty=0: np.array([t.get(n, empty) or empty for n in ids], float) / scale
+    price = value("TaoUsdPrice") or {}
+    return Network(
+        block=chain.block, limit=value("SubnetLimit"), immunity=value("NetworkImmunityPeriod"), gap=value("NetworkRateLimit"),
+        last_lock=value("NetworkLastLockCost") / TAO, last_lock_block=chain.value(PALLET, "LastRateLimitedBlock", bytes([2])), lock_fall=int(value("NetworkLockReductionInterval") * reward(value("TotalIssuance") / TAO)),
+        min_lock=value("NetworkMinLockCost") / TAO, weight=fixed(value("SubnetMovingAlpha")), fresh_from=value("NetworkRegistrationStartBlock"),
+        netuid=np.array(ids), name=[text((who.get(n) or {}).get("subnet_name")) or f"Subnet {n}" for n in ids],
+        tao=row(tao, TAO), alpha=row(alpha, TAO), held=row(held, TAO), protocol=row(protocol, TAO),
+        quote=np.array([pools[n]["quote"] if n in pools else 5 * 10**17 for n in ids], float) / 1e18,
+        slow=np.array([fixed(slow.get(n, 0)) for n in ids]), born=row(born),
+        started=np.array([first[n] - 1 if first.get(n) else np.nan for n in ids], float), halving=row(halving, empty=usual),
+        dollar=(price.get("accepted") or 0) / TAO)
+
+
+def queue(net: Network, at: int | None = None, slow: np.ndarray | None = None) -> np.ndarray:
+    """Positions in the order they would be removed: lowest slow price first, oldest first on a tie, protected ones left out."""
+    slow = net.slow if slow is None else slow
+    order = np.lexsort((net.netuid, net.born, slow))
+    return order[~net.protected(at)[order]]
+
+
+def carry(net: Network, blocks: np.ndarray | float) -> np.ndarray:
+    """Share of today's slow price that is left after some blocks. The rest follows the market price."""
+    b = np.asarray(blocks, float)
+    age = np.maximum(net.block - net.started, 0)
+    out = np.exp(net.weight_log * (b - net.halving * np.log((age + b + net.halving) / (age + net.halving))))
+    return np.where(np.isnan(net.started), 1.0, out)
+
+
+def ahead(net: Network, blocks: float, price: np.ndarray | None = None) -> np.ndarray:
+    """The slow price after some blocks if the market price stays put."""
+    keep = carry(net, blocks)
+    return keep * net.slow + (1 - keep) * np.minimum(net.price if price is None else price, 1.0)
+
+
+def sale(net: Network, i: int, price: float) -> tuple[float, float]:
+    """Alpha to sell to push the pool's price down to `price`, and the TAO the sellers get. Fees and new emission are left out."""
+    now = net.price[i]
+    if price >= now:
+        return 0.0, 0.0
+    if price <= 0:
+        return np.inf, net.tao[i]
+    power = (1 - net.quote[i]) / net.quote[i]
+    grow = (now / price) ** (1 / (1 + power))
+    return net.alpha[i] * (grow - 1), net.tao[i] * (1 - grow ** -power)
+
+
+def needed(net: Network, i: int, blocks: float) -> tuple[float, float, float]:
+    """Selling that makes subnet i the next to go after `blocks`, if every other market price stays put.
+
+    Returns the price it must be held at, the alpha sold and the TAO taken out. Infinite when even a price of zero is too slow.
+    """
+    at = net.block + blocks
+    if net.protected(at)[i] or np.isnan(net.started[i]):
+        return 0.0, np.inf, np.inf
+    slow = ahead(net, blocks)
+    others = ~net.protected(at)
+    others[i] = False
+    line = slow[others].min()
+    keep = carry(net, blocks)[i]
+    price = (line - keep * net.slow[i]) / (1 - keep) if blocks else (np.inf if net.slow[i] < line else -1.0)
+    if price <= 0:
+        return 0.0, np.inf, np.inf
+    return (float(min(price, net.price[i])), *sale(net, i, price))
+
+
+def payout(net: Network) -> np.ndarray:
+    """TAO paid for each alpha if the subnet were removed now."""
+    shares = net.held + net.protocol + np.where(net.born >= net.fresh_from, net.alpha, 0)
+    return net.tao / shares
+
+
+def lock_cost(net: Network, blocks: float) -> float:
+    """What registering costs some blocks from now if nobody registers first."""
+    passed = net.block + blocks - net.last_lock_block
+    return max(2 * net.last_lock - net.last_lock / net.lock_fall * passed, net.min_lock)
+
+
+def soonest(net: Network) -> int:
+    """Fewest blocks until a removal can happen: every free place filled as fast as the rules allow, then one more."""
+    places = max(net.limit - net.count, 0)
+    return int(max(net.last_lock_block + net.gap - net.block, 0) + places * net.gap)
+
+
+STEP = 900  # blocks, an eighth of a day
+
+
+def cheapest(net: Network, count: int, days: np.ndarray) -> list[tuple[float, list[float]] | None]:
+    """Least TAO that `count` registrations cost if the last one must land within each number of days and nobody else registers.
+
+    Each registration doubles the price, which then falls in a straight line, so waiting is worth money. Works backwards over the price
+    level and the time left. Returns the cost of the best plan and its days, or None if the rules don't allow it that fast.
+    """
+    least, longest = -(-net.gap // STEP), -(-2 * net.lock_fall // STEP)
+    steps = int(max(days) * DAY // STEP)
+    level = np.linspace(np.log(net.min_lock), np.log(max(net.last_lock, net.min_lock)) + count * np.log(2) + 0.1, 400)
+    price = lambda last, passed: np.maximum(2 * last - last * passed / net.lock_fall, net.min_lock)
+    best = np.zeros((1, steps + 1, len(level)))
+    gaps = np.arange(least, longest + 1)
+    cost = price(np.exp(level)[None], gaps[:, None] * STEP)
+    for _ in range(count - 1):
+        now = np.full((steps + 1, len(level)), np.inf)
+        at = np.clip((np.log(cost) - level[0]) / (level[1] - level[0]), 0, len(level) - 1.001)
+        low = at.astype(int)
+        for g, c, k, w in zip(gaps, cost, low, at - low):
+            if g > steps:
+                break
+            rest = best[-1][:steps + 1 - g]
+            with np.errstate(invalid="ignore"):
+                now[g:] = np.fmin(now[g:], c + rest[:, k] * (1 - w) + rest[:, k + 1] * w)
+        best = np.concatenate([best, now[None]])
+
+    def plan(limit: int):
+        last, passed, t, total, when = net.last_lock, net.block - net.last_lock_block, 0, 0.0, []
+        for k in range(count - 1, -1, -1):
+            waits = np.arange(max(0, -(-(net.gap - passed) // STEP)), limit - t + 1)
+            if not len(waits):
+                return None
+            c = price(last, passed + waits * STEP)
+            then = np.array([np.interp(np.log(x), level, best[k][limit - t - w]) for x, w in zip(c, waits)])
+            j = int(np.argmin(c + then))
+            if not np.isfinite(c[j] + then[j]):
+                return None
+            t, last, passed, total = t + int(waits[j]), float(c[j]), 0, total + float(c[j])
+            when.append(t * STEP / DAY)
+        return total, when
+
+    return [plan(int(d * DAY // STEP)) for d in days]

@@ -1,0 +1,12 @@
+numpy
+pandas
+pyarrow
+scipy
+numba
+requests
+eth-abi
+eth-utils
+pycryptodome
+scikit-learn
+lightgbm
+cryptography

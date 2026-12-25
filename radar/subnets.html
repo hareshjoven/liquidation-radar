@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which subnet falls next?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap" media="print" onload="this.media='all'">
+<style>
+/*STYLE*/
+a{color:inherit;text-underline-offset:3px}.game .top{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:8px clamp(20px,4vw,64px);align-items:end}
+#who{font-size:clamp(44px,7.4vw,108px);overflow-wrap:anywhere;margin:4px 0 6px}#story{min-height:3.8em}
+.field{position:relative;height:clamp(250px,40vh,430px);margin:10px 0 0}.field canvas{cursor:crosshair}
+.time{display:grid;grid-template-columns:auto 1fr minmax(118px,auto);gap:16px;align-items:center;margin-top:6px}.time input{margin:0}.time b{text-align:right;font-variant-numeric:tabular-nums}
+.time button,.again{min-height:44px;min-width:88px;border:0;border-radius:4px;background:var(--ink);color:var(--deep);font:inherit;font-weight:600;cursor:pointer}.again{background:var(--lift);color:var(--ink);padding:0 16px}
+.seats{display:flex;gap:3px;margin:10px 0 0;flex-wrap:wrap}.seats i{width:15px;height:15px;border-radius:3px;border:2px solid var(--cool);transition:background .3s var(--go)}.seats i.on{background:var(--cool)}
+select{min-height:44px;max-width:100%;border:0;border-radius:4px;background:var(--lift);color:var(--ink);font:inherit;padding:0 12px}
+.desks{display:flex;flex-wrap:wrap;gap:5px;margin-top:18px;max-width:420px}.desks i{width:14px;height:14px;border-radius:50%;border:2px solid var(--cool)}.desks i.on{background:var(--hot);border-color:var(--hot)}#held,#expect{font-size:clamp(44px,5.4vw,76px)}
+.seals{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:14px;margin-top:22px}.seal{background:#0a1a52;border-radius:6px;padding:18px 20px 20px;display:flex;flex-direction:column;min-height:296px}
+.seal h3{margin:0;display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}.seal h3 span{color:var(--dim);font-weight:400;white-space:nowrap}@media(max-width:420px){.seal h3{font-size:16px}}.seal button{margin-top:auto;min-height:44px;border:0;border-radius:4px;background:var(--ink);color:var(--deep);font:inherit;font-weight:600;cursor:pointer}.seal button[disabled]{opacity:.6}
+.cipher{font:12px/1.45 ui-monospace,Consolas,monospace;color:var(--line);overflow-wrap:anywhere;height:104px;overflow:hidden;margin:12px 0}.seal.open .cipher{display:none}
+.guess{display:grid;grid-template-columns:repeat(5,1fr);gap:2px 6px;margin-top:14px}.guess i{height:112px;display:flex;align-items:end}.guess i:before{content:"";width:100%;height:max(2px,calc(var(--p)*100%));background:var(--cool);border-radius:4px 4px 0 0;transform-origin:bottom;animation:rise .6s var(--go) both}.guess .most:before{background:var(--hot)}.guess b,.guess small{text-align:center;font-variant-numeric:tabular-nums}.guess small{line-height:1.2;color:var(--dim)}
+@keyframes rise{from{transform:scaleY(0)}}@media(prefers-reduced-motion:reduce){.guess i:before{animation:none}}
+.note{border-left:3px solid var(--line);padding-left:16px}#need{font-size:clamp(44px,5.4vw,76px)}
+@media(max-width:820px){.game .top{grid-template-columns:minmax(0,1fr)}#story{min-height:5.2em}.time{grid-template-columns:auto 1fr}.time b{grid-column:1/-1;text-align:left}.field{height:250px}}
+</style>
+</head>
+<body>
+<section class="band deep game"><div class="in">
+<header><h1><a href="index.html" style="text-decoration:none">Liquidation Radar</a> for Bittensor</h1><span class="dim" id="state" role="status"></span></header>
+<div class="top">
+<div><h2 class="shout">Which subnet falls next?</h2>
+<p class="lead">When every place on Bittensor is taken, each new subnet pushes out the one with the lowest slow price.</p>
+<div class="big" id="who"></div></div>
+<div><p class="lead" id="story"></p><div class="seats" id="seats" aria-hidden="true"></div><p class="dim" style="margin:8px 0 0"><small id="places"></small></p></div>
+</div>
+<div class="field"><canvas id="field" class="can" role="img" aria-label="Every subnet as a dot. Height is its slow price; the lowest one that is not protected would be removed next. A table of the same numbers is further down."></canvas></div>
+<div class="time"><button id="play">Play</button><input type="range" id="day" min="0" max="60" step="0.25" value="0" aria-label="Days from now"><b id="date"></b></div>
+<div class="key" style="margin:10px 0 0"><span><i class="dot" style="background:var(--hot)"></i>first to go</span><span><i class="dot" style="background:var(--cool)"></i>can be removed</span><span><i class="dot open" style="border-color:var(--cool)"></i>still protected as a newcomer</span><span><i style="background:var(--dim);height:2px"></i>where the market price is pulling it</span></div>
+</div></section>
+<div id="tip"></div>
+
+<section class="band" id="one"><div class="in">
+<h2>How much selling would put it next in line?</h2>
+<p class="dim">Pick any subnet here, or click its dot above. Useful to holders and owners: it shows how thin the safety margin is.</p>
+<select id="pick" aria-label="Subnet"></select>
+<div class="hero turn" style="margin-top:20px;align-items:start">
+<div><div class="big" id="need"></div><p class="lead" id="needText"></p><div id="curve" style="margin-top:22px"></div></div>
+<div><dl class="facts" id="facts" style="grid-template-columns:1fr 1fr"></dl></div>
+</div></div></section>
+
+<section class="band deep" id="views"><div class="in">
+<h2 id="viewTitle"></h2>
+<div class="split" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+<div><div class="big" id="held"></div><p id="heldText"></p><div class="desks" id="desks" aria-hidden="true"></div></div>
+<div><div class="big" id="expect"></div><p id="expectText"></p><div id="track"></div></div>
+</div>
+<h3 style="margin-top:40px" id="frontTitle"></h3><p class="dim" id="frontText"></p><div id="front"></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2 id="costTitle"></h2><p id="costText"></p><div id="cost"></div>
+<p class="dim" style="margin-top:14px" id="costNote"></p>
+</div></section>
+
+<section class="band deep"><div class="in">
+<h2 id="payTitle"></h2><p id="payText"></p><div id="pay"></div>
+<p class="dim" style="margin-top:14px">Based on the pool and the alpha held right now. It leaves out trading fees, alpha still to be issued, price moves before a removal, and loans taken out against the subnet. It is not a reason to buy anything.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2 id="pastTitle"></h2><p id="pastText"></p><div class="wide" id="past"></div>
+</div></section>
+
+<section class="band deep" id="sealed"><div class="in">
+<h2 id="sealTitle"></h2><p id="sealText"></p>
+<div class="seals" id="seals"></div>
+<p class="dim" style="margin-top:18px" id="sealNote"></p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>What this can't tell you</h2>
+<div class="split" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+<div><h3>Prices will move</h3><p class="dim">The slider holds every market price where it is now. Real prices won't stay there.</p></div>
+<div><h3>Rules can change</h3><p class="dim">The number of places went from 128 to 160 in late 2026. Another change would move every date here.</p></div>
+<div><h3>Owners can react</h3><p class="dim">A subnet that has not started yet has a price of zero. Its owner can start it before its protection ends.</p></div>
+<div><h3>Selling costs more than shown</h3><p class="dim">The selling figure ignores fees, new buyers and new issuance. Buyers stepping in would raise it.</p></div>
+</div>
+<h3 style="margin-top:44px">Every subnet, in order</h3><details><summary>Show the table</summary><div class="wide" id="all"></div></details>
+<h3 style="margin-top:30px">Check it yourself</h3><p class="dim" id="proof"></p>
+</div></section>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id);
+const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim(),calm=matchMedia('(prefers-reduced-motion:reduce)'),touch=matchMedia('(pointer:coarse)').matches;
+const num=v=>Math.round(v).toLocaleString('en-US'),esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+const tao=v=>v>=9.95e5?+(v/1e6).toFixed(2)+'M':v>=100?num(v):v>=10||v===1?v.toFixed(0):v.toFixed(v<1?2:1),coin=v=>v>=.1?v.toFixed(3):v.toPrecision(3);
+const date=(t,o={day:'numeric',month:'short',year:'numeric'})=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',...o}).format(t*1e3);
+//<math>
+const DAY=7200,number=raw=>{let v=0;if(raw)for(let i=raw.length-2;i>=2;i-=2)v=v*256+parseInt(raw.slice(i,i+2),16);return v};
+const words=raw=>{const b=raw.slice(2).match(/../g).map(h=>parseInt(h,16)),k=b[0]&3,n=k===0?b[0]>>2:k===1?(b[0]|b[1]<<8)>>2:(b[0]|b[1]<<8|b[2]<<16|b[3]<<24)>>>2,at=k===0?1:k===1?2:4;return new TextDecoder().decode(Uint8Array.from(b.slice(at,at+n))).trim()};
+const le=n=>[n&255,n>>8].map(v=>v.toString(16).padStart(2,'0')).join('');
+// Storage keys for every place, and what each one means.
+const keys=(K,top)=>{const m=new Map();for(const[name,p]of Object.entries(K.maps))for(let n=1;n<=top;n++)m.set(p+(K.mix[name]?K.mix[name][n-1]:'')+le(n),[name,n]);for(const[name,p]of Object.entries(K.ones))m.set(p,[name,0]);return m};
+const decode=(changes,K,top,block,time)=>{const m=keys(K,top),raw={};for(const[k,v]of changes){const[name,n]=m.get(k)||[];if(name)(raw[name]||={})[n]=v}
+  const id=[];for(let n=1;n<=top;n++)if(number(raw.added?.[n]))id.push(n);
+  const row=(name,scale=1,none=0)=>id.map(n=>raw[name]?.[n]?number(raw[name][n])/scale:none),one=(name,none=0)=>raw[name]?.[0]?number(raw[name][0]):none;
+  return{block,time,id,name:id.map(n=>raw.who?.[n]&&words(raw.who[n])||`Subnet ${n}`),tao:row('tao',1e9),alpha:row('alpha',1e9),held:row('held',1e9),protocol:row('protocol',1e9),quote:row('quote',1e18,.5),slow:row('slow',2**32),born:row('born'),
+    started:id.map(n=>raw.first?.[n]?number(raw.first[n])-1:null),halving:row('halving',1,K.halving),limit:one('limit',128),immunity:one('immunity',1296e3),gap:one('gap',7200),last:one('last')/1e9,lastBlock:one('lastBlock'),fall:Math.floor(one('fall')*.5**Math.floor(-Math.log2(1-one('issued')/21e15))),min:one('min')/1e9,
+    weight:one('weight')/2**32,fresh:one('fresh'),dollar:raw.dollar?.[0]?number('0x'+raw.dollar[0].slice(2,18))/1e9:0}};
+const spot=(s,i)=>(1-s.quote[i])/s.quote[i]*s.tao[i]/s.alpha[i],safe=(s,i,b)=>s.block+b<s.born[i]+s.immunity;
+const carry=(s,i,b)=>{if(s.started[i]===null)return 1;const age=Math.max(s.block-s.started[i],0),h=s.halving[i];return Math.exp(Math.log1p(-s.weight)*(b-h*Math.log((age+b+h)/(age+h))))};
+const ahead=(s,i,b)=>{const k=carry(s,i,b);return k*s.slow[i]+(1-k)*Math.min(spot(s,i),1)};
+const queue=(s,b)=>{const v=s.id.map((_,i)=>ahead(s,i,b));return s.id.map((_,i)=>i).filter(i=>!safe(s,i,b)).sort((x,y)=>v[x]-v[y]||s.born[x]-s.born[y]||s.id[x]-s.id[y])};
+const sale=(s,i,p)=>{const now=spot(s,i);if(p>=now)return 0;const w=(1-s.quote[i])/s.quote[i];return s.tao[i]*(1-(now/p)**(-w/(1+w)))};
+// TAO taken out by the selling that makes subnet i first in line after b blocks, with every other price unchanged.
+const needed=(s,i,b)=>{const p=level(s,i,b);return p<=0?Infinity:sale(s,i,p)};
+// The market price that would do it if it held for all b blocks. Zero or less means no price can.
+const level=(s,i,b)=>{if(safe(s,i,b)||s.started[i]===null)return-1;let line=Infinity;for(let j=0;j<s.id.length;j++)if(j!==i&&!safe(s,j,b))line=Math.min(line,ahead(s,j,b));
+  const k=carry(s,i,b);return b?(line-k*s.slow[i])/(1-k):s.slow[i]<line?Infinity:-1};
+// The one to beat after b blocks: the lowest slow price among the others that can be removed.
+const rival=(s,i,b)=>{let best=-1,low=Infinity;for(let j=0;j<s.id.length;j++)if(j!==i&&!safe(s,j,b)){const v=ahead(s,j,b);if(v<low){low=v;best=j}}return best};
+const payout=(s,i)=>s.tao[i]/(s.held[i]+s.protocol[i]+(s.born[i]>=s.fresh?s.alpha[i]:0));
+const lock=(s,b)=>Math.max(2*s.last-s.last/s.fall*(s.block+b-s.lastBlock),s.min),soonest=s=>Math.max(s.lastBlock+s.gap-s.block,0)+Math.max(s.limit-s.id.length,0)*s.gap;
+//</math>
+let S=D.record,live=false,day=0,chosen=0,order=[],shown=[],goal=[],raf=0;
+const nice=i=>S.name[i],when=b=>S.time+b*12,H={};
+const pace=()=>{const b=[...S.born].sort((x,y)=>y-x).slice(0,16);return(b[0]-b[15])/15};
+
+// The field of dots: one column for each subnet, lowest slow price on the left.
+const cv=$('field'),g=cv.getContext('2d');
+const place=()=>{const b=day*DAY;return S.id.map((_,i)=>({v:ahead(S,i,b),p:Math.min(spot(S,i),1),safe:safe(S,i,b)}))};
+const size=()=>{const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);H.w=r.width;H.h=r.height;cv.width=r.width*d;cv.height=r.height*d;g.setTransform(d,0,0,d,0,0);H.left=58;H.top=14;H.floor=r.height-30};
+const Y=v=>v<=H.lo*.75?H.floor:H.floor-26-(Math.log(v/H.lo)/Math.log(H.hi/H.lo))*(H.floor-26-H.top),X=c=>H.left+(c+.5)*(H.w-H.left-6)/order.length;
+const scale=()=>{const all=S.id.flatMap((_,i)=>[S.slow[i],Math.min(spot(S,i),1)]).filter(v=>v>1e-6);H.lo=Math.min(...all)*.9;H.hi=Math.max(...all)*1.1;order=S.id.map((_,i)=>i).sort((a,b)=>S.slow[a]-S.slow[b]||S.born[a]-S.born[b])};
+const draw=()=>{g.clearRect(0,0,H.w,H.h);g.font='13px Archivo,Arial,sans-serif';g.textBaseline='middle';g.lineWidth=1;
+  for(const v of[.0001,.0003,.001,.003,.01,.03,.1,.3,1])if(v>H.lo&&v<H.hi){const y=Math.round(Y(v))+.5;g.strokeStyle=col('--lift');g.beginPath();g.moveTo(H.left,y);g.lineTo(H.w,y);g.stroke();g.fillStyle=col('--dim');g.textAlign='right';g.fillText(String(v),H.left-10,y)}
+  g.fillStyle=col('--dim');g.textAlign='right';g.fillText('zero',H.left-10,H.floor);g.strokeStyle=col('--line');g.beginPath();g.moveTo(H.left,H.floor+.5);g.lineTo(H.w,H.floor+.5);g.stroke();
+  const wide=(H.w-H.left)/order.length,r=Math.max(1.7,Math.min(5,wide*.46)),cool=col('--cool'),hot=col('--hot'),first=H.first;
+  g.lineWidth=Math.max(1,wide*.16);g.strokeStyle=col('--dim');g.globalAlpha=.5;g.beginPath();order.forEach((i,c)=>{const a=shown[i];if(a&&S.started[i]!==null){g.moveTo(X(c),a.y);g.lineTo(X(c),a.t)}});g.stroke();g.globalAlpha=1;
+  order.forEach((i,c)=>{const a=shown[i];if(!a||i===first)return;g.beginPath();g.arc(X(c),a.y,r,0,7);if(a.safe){g.lineWidth=1.5;g.strokeStyle=cool;g.fillStyle=col('--deep');g.fill();g.stroke()}else{g.fillStyle=cool;g.fill()}});
+  if(first!==undefined&&shown[first]){const c=order.indexOf(first),x=X(c),y=shown[first].y;g.setLineDash([5,5]);g.lineWidth=1.5;g.strokeStyle=hot;g.beginPath();g.moveTo(H.left,y);g.lineTo(H.w,y);g.stroke();g.setLineDash([]);
+    g.fillStyle=hot;g.beginPath();g.arc(x,y,r+4,0,7);g.fill();g.font='600 15px Archivo,Arial,sans-serif';const t=nice(first).slice(0,28),w=g.measureText(t).width,side=x+w+22<H.w;g.textAlign=side?'left':'right';const ty=y>H.floor-20?y-20:y+18;g.fillStyle=col('--deep');g.fillRect(side?x+10:x-14-w,ty-11,w+8,21);g.fillStyle=hot;g.fillText(t,side?x+14:x-10,ty)}
+  if(chosen!==first&&shown[chosen]){const x=X(order.indexOf(chosen)),y=shown[chosen].y;g.lineWidth=2;g.strokeStyle=col('--ink');g.beginPath();g.arc(x,y,r+5,0,7);g.stroke()}};
+const settle=()=>{goal=place().map(a=>({y:Y(a.v),t:Y(a.p),safe:a.safe}));if(calm.matches||!shown.length){shown=goal.map(a=>({...a}));return draw()}
+  cancelAnimationFrame(raf);let old=0;const step=t=>{const k=old?1-Math.exp(-(t-old)/90):.15;old=t;let far=0;goal.forEach((a,i)=>{const s=shown[i]||={...a};s.y+=(a.y-s.y)*k;s.t+=(a.t-s.t)*k;s.safe=a.safe;far=Math.max(far,Math.abs(a.y-s.y),Math.abs(a.t-s.t))});draw();if(far>.3)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)};
+
+const seats=()=>{const free=Math.max(S.limit-S.id.length,0),rate=pace(),filled=Math.min(free,Math.floor((S.block-Math.max(...S.born)+day*DAY)/rate));if($('seats').childElementCount!==free){$('seats').replaceChildren(...Array.from({length:free},()=>document.createElement('i')))}
+  [...$('seats').children].forEach((e,i)=>e.classList.toggle('on',i<filled));$('places').textContent=free?`${free} of ${S.limit} places are free. The boxes fill at the recent pace of one every ${(rate/DAY).toFixed(1)} days.`:`All ${S.limit} places are taken.`;return free};
+const tell=()=>{const b=day*DAY,q=queue(S,b),f=q[0],early=soonest(S),t=when(b);H.first=f;$('who').textContent=f===undefined?'Nobody':nice(f);$('date').textContent=day?date(t):'Today';$('day').style.setProperty('--at',day/60*100+'%');
+  const lead=f!==undefined&&(S.started[f]===null?'It has never started, so its slow price is zero.':`Its slow price ${day?'would be':'is'} ${coin(ahead(S,f,b))} TAO, the lowest of the ${q.length} that ${day?'would have':'have'} no protection.`);
+  $('story').textContent=f===undefined?'Every subnet is still protected.':b<early?`First in line ${day?'on '+date(t,{day:'numeric',month:'long'}):'today'}. ${lead} But nobody can be removed before ${date(when(early),{day:'numeric',month:'long'})}, because there are places to fill first.`:`First in line on ${date(t,{day:'numeric',month:'long'})}. ${lead} By then a removal is possible, if enough new subnets have registered.`;seats()};
+const set=d=>{day=d;$('day').value=d;tell();settle()};
+
+const pick=(i,go)=>{chosen=i;$('pick').value=S.id[i];const ends_=S.id.map((_,j)=>(S.born[j]+S.immunity-S.block)/DAY).filter((d,j)=>j!==i&&d>.5&&d<30&&rival(S,i,d*DAY-2)!==rival(S,i,d*DAY+2)),b=[.5,1,1.5,2,3,4,5,7,10,14,21,30,...ends_.flatMap(d=>[d-1e-3,d+1e-3])].sort((x,y)=>x-y).map(d=>[d,needed(S,i,d*DAY)]),q=queue(S,0),rank=q.indexOf(i)+1,seven=needed(S,i,7*DAY),ends=S.born[i]+S.immunity-S.block,p=spot(S,i),pay=payout(S,i);
+  $('need').textContent=S.started[i]===null?'Not started':ends>7*DAY?'Protected':seven===Infinity?'Out of reach':seven<.005?'Already there':tao(seven)+' TAO';
+  $('needText').textContent=S.started[i]===null?`${nice(i)} has no market price yet. Unless its owner starts it, it goes to the front of the line when its protection ends${ends>0?' on '+date(when(ends)):''}.`:ends>7*DAY?`${nice(i)} can't be removed before ${date(when(ends))}.`:seven===Infinity?`No amount of selling makes ${nice(i)} first in line within 7 days. Its slow price falls too slowly.`:seven<.005?`${nice(i)} would be first in line within 7 days even if nobody sold.`:`of selling, held down for 7 days, would make ${nice(i)} first in line. That is ${(seven/S.tao[i]*100).toFixed(seven/S.tao[i]<.1?1:0)}% of the TAO in its pool${S.dollar?`, about $${num(seven*S.dollar)}`:''}.`;
+  const f=[['Place in line today',rank?`${rank} of ${q.length}`:'Protected'],['Protection',ends>0?'until '+date(when(ends),{day:'numeric',month:'short'}):'ended'],['Slow price',S.started[i]===null?'0':coin(S.slow[i])],['Market price',S.started[i]===null?'none':coin(p)],['TAO in its pool',tao(S.tao[i])],['Paid per alpha if removed now',coin(pay)]];
+  const jump=ends_.map(d=>[d,rival(S,i,d*DAY+2)]).filter(([d])=>needed(S,i,d*DAY-2)<Infinity);f.jump=jump.length?` The jump after ${Math.round(jump[0][0])} days is where ${nice(jump[0][1])} loses its protection and becomes the one to beat.`:'';
+  $('facts').innerHTML=f.map(([a,v])=>`<div><dt>${a}</dt><dd>${esc(v)}</dd></div>`).join('');curve(b,f.jump);draw();views();if(go)$('one').scrollIntoView({behavior:calm.matches?'auto':'smooth'})};
+const line=(box,pts,o)=>{const W=Math.max(300,$(box).clientWidth||640),T=o.h||230,L=66,R=W-16,B=T-34,x0=o.x[0],x1=o.x[1],lo=Math.log10(o.y[0]),hi=Math.log10(o.y[1]),px=o.log?d=>L+Math.log(d/x0)/Math.log(x1/x0)*(R-L):d=>L+(d-x0)/(x1-x0)*(R-L),py=v=>B-(Math.log10(Math.max(v,o.y[0]))-lo)/(hi-lo)*(B-12);
+  let h='';for(let e=Math.ceil(lo-1e-9);e<=hi+1e-9;e++)if((e-Math.ceil(lo))%Math.max(1,Math.round((hi-lo)/4))===0)h+=`<line x1="${L}" x2="${R}" y1="${py(10**e)}" y2="${py(10**e)}" stroke="${col('--line')}"/><text x="${L-8}" y="${py(10**e)+5}" text-anchor="end">${e<0?10**e:tao(10**e)}</text>`;
+  for(const d of o.ticks)h+=`<text x="${px(d)}" y="${T-8}" text-anchor="middle">${d}</text>`;
+  h+=`<path d="M${pts.map(([d,v])=>px(d).toFixed(1)+' '+py(v).toFixed(1)).join('L')}" fill="none" stroke="${col(o.c||'--ink')}" stroke-width="2.5" stroke-linejoin="round"/>`+pts.map(([d,v],k)=>`<circle cx="${px(d)}" cy="${py(v)}" r="4" fill="${col(o.c||'--ink')}"/>`).join('')+pts.map(([d,v],k)=>`<rect data-k="${k}" x="${px(d)-(R-L)/pts.length/2}" y="0" width="${(R-L)/pts.length}" height="${B}" fill="transparent"/>`).join('');
+  $(box).innerHTML=`<svg viewBox="0 0 ${W} ${T}" role="img" aria-label="${esc(o.label)}">${h}</svg><p class="dim" style="margin:2px 0 0 ${L}px"><small>${o.under}</small></p>`;$(box).onpointermove=e=>{const k=e.target.dataset?.k;k===undefined?hide():show(e,o.tip(pts[k]))};$(box).onpointerleave=hide};
+const tip=$('tip'),show=(e,t)=>{tip.textContent=t;tip.style.display='block';tip.style.left=Math.max(8,Math.min(e.clientX+16,document.body.clientWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.min(e.clientY+16,innerHeight-tip.offsetHeight-8)+'px'},hide=()=>tip.style.display='none';
+const curve=(all,why)=>{const p=all.filter(x=>x[1]<Infinity);if(p.length<2||p.every(x=>x[1]<.005)){$('curve').innerHTML='';return}const v=p.map(x=>Math.max(x[1],.1));line('curve',p,{x:[p[0][0],30],y:[10**Math.floor(Math.log10(Math.min(...v))),10**Math.ceil(Math.log10(Math.max(...v)))],log:p[0][0]<30,ticks:p.map(x=>x[0]).filter(d=>[.5,1,2,4,7,14,30].includes(d)),label:'TAO of selling needed against days held down',under:'TAO of selling, by how many days the price is held down.'+(p[0][0]>.5?` Sooner than ${p[0][0].toFixed(1)} days is out of reach.`:'')+(esc(why)||'')+(all.at(-1)[1]===Infinity?` After ${p.at(-1)[0].toFixed(0)} days, a subnet that never started is ahead of it, and no amount of selling beats a price of zero.`:''),tip:([d,x])=>`${+d.toFixed(1)} days\n${tao(x)} TAO of selling`})};
+
+const cost=()=>{const c=D.cost,a=c.plans[0],low=Math.min(...c.plans.map(p=>p.total)),z=c.plans.find(p=>p.total<=low*1.05),m=c.plans.find(p=>p.total<a.total/50)||z,r=D.record;$('costTitle').textContent=`Filling the last places could cost as little as ${tao(z.total)} TAO`;
+  $('costText').textContent=`${c.count-1} places were free when this was worked out, so it takes ${c.count} registrations to push somebody out. Each one doubles the price of the next, which then falls back within ${+(r.fall/DAY).toFixed(1)} days and keeps falling to ${num(r.min)} TAO. In ${a.days} days, the fastest the rules allow, the bill is about ${tao(a.total)} TAO. Take ${m.days} days and it is about ${tao(m.total)}. Take ${z.days} and it is about ${tao(z.total)}.`;
+  line('cost',c.plans.map(p=>[p.days,p.total]),{h:280,x:[c.plans[0].days,c.plans.at(-1).days],y:[10,10**Math.ceil(Math.log10(a.total))],ticks:[27,30,35,40,45,50,55,60],c:'--hot',label:'Cheapest total cost against the day of the first removal',under:'TAO in total, by the number of days until the first removal',tip:([d,v])=>`First removal after ${d} days\n${tao(v)} TAO in all`});
+  $('costNote').textContent=`This assumes nobody else registers, which has not been true lately: the last registration cost ${tao(r.last)} TAO. When others register too, a removal comes sooner and the price stays higher. ${c.checked?`The price rule gave the exact cost of ${c.checked} of the last ${c.tried} registrations. `:''}Worked out at block ${num(c.block)}.`};
+const pay=()=>{const r=S.id.map((_,i)=>[i,payout(S,i)/spot(S,i)]).filter(([i])=>S.started[i]!==null).sort((a,b)=>b[1]-a[1]),over=r.filter(x=>x[1]>1);$('payTitle').textContent=`On paper, ${over.length} subnets are worth more removed than trading`;
+  $('payText').textContent=`When a subnet is removed, the TAO in its pool is shared out among its alpha. For ${over.length} of ${r.length} trading subnets that share is more than the market price of one alpha. The bars show the share as a percentage of the market price.`;
+  const top=r.slice(0,24),W=Math.max(300,$('pay').clientWidth||900),h=24,m=Math.max(1.05,top[0][1]),L=Math.min(200,W*.38),x=v=>L+v/m*(W-L-58);
+  $('pay').innerHTML=`<svg viewBox="0 0 ${W} ${top.length*h+26}" role="img" aria-label="Payout for each alpha as a share of the market price, highest 24">`+top.map(([i,v],k)=>`<text x="${L-10}" y="${k*h+16}" text-anchor="end">${esc(nice(i).slice(0,W<500?16:24))}</text><rect x="${L}" y="${k*h+3}" width="${x(v)-L}" height="${h-7}" rx="3" fill="${col(v>1?'--ink':'--cool')}"/>`).join('')+`<line x1="${x(1)}" x2="${x(1)}" y1="0" y2="${top.length*h}" stroke="${col('--hot')}" stroke-width="2" stroke-dasharray="5 5"/>`+top.map(([i,v],k)=>`<text x="${x(v)+8}" y="${k*h+16}" stroke="${col('--deep')}" stroke-width="6" paint-order="stroke">${Math.round(v*100)}%</text>`).join('')+`<text x="${x(1)}" y="${top.length*h+18}" text-anchor="middle">market price</text></svg>`};
+const past=()=>{const p=D.past;if(!p)return $('pastTitle').closest('section').remove();$('pastTitle').textContent=`The rule named the right subnet ${p.right} out of ${p.total} times`;$('pastText').textContent=p.text;
+  if(p.score)$('past').innerHTML=`<table><thead><tr><th>Asked this long before</th><th>Removals</th><th>Today's order: named first</th><th>Our projection: named first</th><th>Today's order: average place</th><th>Our projection: average place</th></tr></thead><tbody>${p.score.map(r=>`<tr><td>${r.days} days</td><td>${r.cases}</td><td>${r.today.first}</td><td>${r.projected.first}</td><td>${r.today.mean.toFixed(1)}</td><td>${r.projected.mean.toFixed(1)}</td></tr>`).join('')}</tbody></table>`};
+// Subnet 88's portfolios and subnet 30's price forecasts, for the subnet that is picked.
+const views=()=>{const F=D.feeds;if(!F)return $('views')?.remove();const M=F.managers,R=F.risk,i=chosen,id=S.id[i],n=M.hold[id]?.[0]||0,r=R.subnets.find(s=>s.netuid===id);
+  $('viewTitle').textContent=`What two other subnets say about ${nice(i)}`;$('held').textContent=`${n} of ${M.count}`;
+  $('heldText').textContent=`portfolio managers on subnet 88 ${n===1?'holds':'hold'} ${nice(i)} in the latest portfolio we can read. These are model portfolios, scored but not real money. They come out about ten days late, so the newest is ${Math.round(M.newest)} days old and the oldest ${Math.round(M.oldest)}. Of these managers, ${M.sealed} have sent newer ones that are still sealed.`;
+  $('desks').replaceChildren(...Array.from({length:M.count},(_,k)=>{const e=document.createElement('i');e.className=k<n?'on':'';return e}));
+  const get=(o,d)=>r?.consensus.find(c=>c.output===o&&c.horizon_seconds===d*86400),avg=get('twap_price',30),drop=get('max_drawdown',30),now=spot(S,i);
+  if(!avg||!drop){$('expect').textContent='Not rated';$('expectText').textContent=`Miners on subnet 30 forecast prices for ${R.subnets.length} large subnets, and ${nice(i)} isn't one of them. Pick one of these to see a forecast: ${R.subnets.map(s=>S.id.indexOf(s.netuid)).filter(k=>k>=0).map(nice).join(', ')}.`;$('track').innerHTML='';return}
+  const a=avg.median/1e9,p=level(S,i,30*DAY);$('expect').textContent=`−${(drop.median/100).toFixed(0)}%`;
+  $('expectText').textContent=`is the worst fall that ${avg.n_submitters} miners on subnet 30 expect for ${nice(i)} within 30 days (the middle forecast, from ${date(Date.parse(R.as_of)/1e3,{day:'numeric',month:'long'})}). They expect an average price of ${coin(a)} TAO. ${safe(S,i,30*DAY)?'It is still protected for longer than that.':p<=0?'Even a price of zero for 30 days would not put it first in line.':`To be first in line in 30 days, it would have to average ${coin(p)} or less.`}`;
+  const W=Math.max(280,$('track').clientWidth||420),hi=Math.max(now,a)*1.12,x=v=>v/hi*(W-4),marks=[[now,'Price now','--ink'],[a,'Expected average over 30 days','--cool'],...(p>0&&p<hi?[[p,'Average that puts it first in line','--hot']]:[])];
+  $('track').innerHTML=`<svg viewBox="0 0 ${W} ${marks.length*42}" role="img" aria-label="Price now, expected average and the average that would put it first in line">`+marks.map(([v,t,c],k)=>`<rect x="0" y="${k*42+4}" width="${Math.max(x(v),2)}" height="16" rx="3" fill="${col(c)}"/><text x="0" y="${k*42+36}">${t} ${coin(v)}</text>`).join('')+'</svg>'};
+const front=()=>{const F=D.feeds;if(!F)return;const M=F.managers,q=queue(S,0).slice(0,12),n=i=>M.hold[S.id[i]]?.[0]||0,any=q.filter(i=>n(i)>0).length,W=Math.max(300,$('front').clientWidth||900),h=26,m=Math.max(4,...q.map(n)),L=Math.min(210,W*.42),x=v=>L+v/m*(W-L-44);
+  $('frontTitle').textContent=`${any===q.length?'All '+any:any+' of the '+q.length} subnets nearest the exit are still in somebody\'s portfolio`;$('frontText').textContent=`How many of the ${M.count} managers held each one, first in line at the top.`;
+  $('front').innerHTML=`<svg viewBox="0 0 ${W} ${q.length*h}" role="img" aria-label="Managers holding each of the first ${q.length} subnets in line">`+q.map((i,k)=>`<text x="${L-10}" y="${k*h+17}" text-anchor="end">${esc(nice(i).slice(0,W<500?16:24))}</text><rect x="${L}" y="${k*h+4}" width="${Math.max(x(n(i))-L,2)}" height="${h-8}" rx="3" fill="${col('--cool')}"/><text x="${x(n(i))+8}" y="${k*h+17}">${n(i)}</text>`).join('')+'</svg>'};
+const listen=async()=>{if(!D.feeds)return;try{const p=(await(await fetch(D.risk,{signal:AbortSignal.timeout(15000)})).json()).payload;if(p.subnets.length&&p.subnets.every(s=>Array.isArray(s.consensus))&&p.as_of>D.feeds.risk.as_of){D.feeds.risk=p;views()}}catch(e){console.warn('subnet 30',e.message)}};
+const table=()=>{const q=queue(S,0),rest=S.id.map((_,i)=>i).filter(i=>!q.includes(i)).sort((a,b)=>S.born[a]-S.born[b]);$('all').innerHTML=`<table><thead><tr><th>Place</th><th class="l">Subnet</th><th>Slow price</th><th>Market price</th><th>TAO in pool</th><th>Selling to be first in 7 days</th><th>Protected until</th></tr></thead><tbody>${[...q,...rest].map((i,k)=>{const n=needed(S,i,7*DAY),e=S.born[i]+S.immunity-S.block;return`<tr><td>${k<q.length?k+1:'–'}</td><td class="l">${esc(nice(i))} (${S.id[i]})</td><td>${S.started[i]===null?0:coin(S.slow[i])}</td><td>${S.started[i]===null?'–':coin(spot(S,i))}</td><td>${tao(S.tao[i])}</td><td>${n===Infinity?'–':tao(n)}</td><td>${e>0?date(when(e)):'–'}</td></tr>`}).join('')}</tbody></table>`};
+const fill=()=>{const keep=S.id[chosen];$('pick').replaceChildren(...S.id.map((n,i)=>[S.name[i],n]).sort((a,b)=>a[0].localeCompare(b[0])).map(([t,n])=>{const o=document.createElement('option');o.value=n;o.textContent=`${t} (${n})`;return o}));$('pick').value=keep};
+const status=t=>{$('state').textContent=t||(live?`Live. Bittensor block ${num(S.block)}, read by your browser at ${new Date(S.time*1e3).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:`Saved reading from ${date(S.time)}, block ${num(S.block)}`)};
+const show_all=keep=>{const id=keep||S.id[queue(S,0)[1]];chosen=Math.max(0,S.id.indexOf(id));size();scale();shown=shown.length===S.id.length?shown:[];fill();tell();settle();pick(chosen);pay();front();status();if($('all').closest('details').open)table();
+  $('proof').textContent=`Every number comes from Bittensor's own storage at block ${num(S.block)}. Your browser asks the public endpoints ${D.urls.map(u=>new URL(u).hostname).join(' and ')} directly; nothing passes through a server of ours. The rules are the chain's own: get_network_to_prune, moving_price_step and get_network_lock_cost.`};
+
+const ask=async(url,method,params)=>{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:1,jsonrpc:'2.0',method,params}),signal:AbortSignal.timeout(25000)}),j=await r.json();if(j.error)throw Error(j.error.message);return j.result};
+const read=async()=>{for(const url of D.urls)try{const head=await ask(url,'chain_getFinalizedHead',[]),h=await ask(url,'chain_getHeader',[head]),ks=[...keys(D.keys,D.top).keys()],r=await ask(url,'state_queryStorageAt',[ks,head]);
+    const s=decode(r[0].changes,D.keys,D.top,parseInt(h.number,16),Math.floor(Date.now()/1e3));if(s.id.length<50)throw Error('too few subnets');return s}catch(e){console.warn(url,e.message)}return null};
+let busy=false,stamp=0;const refresh=async()=>{if(busy)return;busy=true;status('Reading Bittensor…');const s=await read(),id=S.id[chosen],moved=chosen!==queue(S,0)[1];if(s){S=s;live=true;stamp=Date.now();show_all(moved?id:0)}else status(`Couldn't reach Bittensor. Showing the ${live?'last':'saved'} reading, block ${num(S.block)}`);busy=false};
+
+/*OPENER*/
+// Sealed forecasts: this browser fetches the public key when it exists and opens them itself.
+const left=s=>s>=172800?`${Math.floor(s/86400)} days ${Math.floor(s%86400/3600)} h`:s>=3600?`${Math.floor(s/3600)} h ${Math.floor(s%3600/60)} min`:`${Math.floor(s/60)} min ${Math.floor(s%60)} s`;
+const seals=()=>{const Q=D.sealed;if(!Q)return $('sealed').remove();const names=['Big fall','Fall','Little change','Rise','Big rise'],now=()=>Date.now()/1e3;
+  $('sealTitle').textContent='Sealed forecasts, opened by your browser';
+  $('sealText').textContent=`Miners on subnet 123 are paid to forecast prices. They lock each forecast with a key that nobody has yet: a random number that a public network publishes at a set time. We saved ${Q.miners} of them on ${date(Q.saved,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} UTC. Here are ${Q.list.length}. Your browser can open the ones whose time has come.`;
+  $('sealNote').textContent=`Nobody has checked yet whether these forecasts are any good. We save a batch every hour and will score them once, after 17 January 2027, by rules written before we looked. Until then they are only opinions, and they don't change any number on this page. The subnet's owner holds a second key and can read them early.`;
+  Q.list.forEach((e,n)=>{const box=document.createElement('div'),h=document.createElement('h3'),c=document.createElement('p'),b=document.createElement('button'),s=document.createElement('p');box.className='seal';h.innerHTML=`Miner ${esc(e.hk.slice(0,5))}…<span></span>`;c.className='cipher';c.setAttribute('aria-hidden','true');c.textContent=e.text.slice(0,900);s.className='dim';s.setAttribute('role','status');s.style.margin='0 0 14px';
+    const tick=()=>{const w=e.opens-now();h.lastChild.textContent=w>0?'opens in '+left(w):'ready';b.textContent=w>0?'Try it early':'Open it'};tick();e.tick=tick;
+    b.onclick=async()=>{b.disabled=true;s.textContent='Asking for the key…';try{const r=await fetch(D.beacon+e.round,{signal:AbortSignal.timeout(15000)});if(!r.ok){s.textContent=e.opens>now()?`The key doesn't exist yet. It will be published on ${date(e.opens,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} UTC.`:'The key service did not answer. Try again in a minute.';return}
+        const {signature}=await r.json(),t0=performance.now(),said=await opener.open(e,signature),ms=performance.now()-t0,p=said.BTCLBFGS.slice(0,5).map(Number);if(p.some(v=>!(v>=0&&v<=1)))throw Error('not a forecast');
+        const top=p.indexOf(Math.max(...p));box.classList.add('open');e.tick=null;h.lastChild.textContent=`opened in ${(ms/1e3).toFixed(2)} s`;s.textContent='Bitcoin over the next 6 hours, from when it was sealed';const g=document.createElement('div');g.className='guess';g.innerHTML=p.map(v=>`<b>${Math.round(v*100)}%</b>`).join('')+p.map((v,i)=>`<i class="${i===top?'most':''}" style="--p:${v/p[top]}"></i>`).join('')+names.map(v=>`<small>${v}</small>`).join('');b.replaceWith(g)}
+      catch(x){s.textContent='This one could not be opened: '+(x.name==='TimeoutError'||x instanceof TypeError?'the key service did not answer.':'the seal is broken.')}finally{b.disabled=false}};
+    box.append(h,c,s,b);$('seals').append(box)});
+  let id=0;new IntersectionObserver(([v])=>{clearInterval(id);if(v.isIntersecting)id=setInterval(()=>Q.list.forEach(e=>e.tick?.()),1e3)}).observe($('seals'))};
+show_all();cost();past();seals();listen();
+cv.onpointermove=e=>{const r=cv.getBoundingClientRect(),c=Math.floor((e.clientX-r.left-H.left)/((H.w-H.left-6)/order.length)),i=order[c];if(i===undefined)return hide();show(e,`${nice(i)} (${S.id[i]})\nSlow price ${S.started[i]===null?0:coin(ahead(S,i,day*DAY))}\n${S.started[i]===null?'Not started':'Market price '+coin(spot(S,i))}`)};cv.onpointerleave=hide;
+cv.onclick=e=>{const r=cv.getBoundingClientRect(),c=Math.floor((e.clientX-r.left-H.left)/((H.w-H.left-6)/order.length));if(order[c]!==undefined){hide();pick(order[c],true)}};
+$('pick').onchange=e=>pick(S.id.indexOf(+e.target.value));$('all').closest('details').ontoggle=e=>e.target.open&&table();
+let run=0;const stop=()=>{cancelAnimationFrame(run);run=0;$('play').textContent='Play'};$('day').oninput=e=>{stop();set(+e.target.value)};
+$('play').onclick=()=>{if(run)return stop();if(day>=60)set(0);$('play').textContent='Pause';let t0=0,d0=day,last=-1;const go=t=>{t0||=t;const d=Math.min(60,d0+(t-t0)/1e3*6);if(d-last>=.24||d===60){last=d;set(Math.round(d*4)/4)}d<60?run=requestAnimationFrame(go):stop()};run=requestAnimationFrame(go)};
+let w=innerWidth;addEventListener('resize',()=>{if(innerWidth===w)return;w=innerWidth;size();settle();pick(chosen);cost();pay();front()});document.fonts?.ready.then(draw);
+const timer=()=>{if(!document.hidden&&Date.now()-stamp>3e5)refresh()};if(!new URLSearchParams(location.search).has('saved')){refresh();setInterval(timer,3e4);document.addEventListener('visibilitychange',timer)}
+</script>
+</body></html>

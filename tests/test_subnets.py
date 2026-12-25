@@ -1,0 +1,120 @@
+import unittest
+
+import numpy as np
+
+from radar import subnet_history, subnets
+from radar.substrate import twox, xxh64
+
+
+def network(**change):
+    n = 4
+    base = dict(block=1_000_000, limit=4, immunity=1000, gap=100, last_lock=100.0, last_lock_block=999_950, lock_fall=1000, min_lock=1.0,
+                weight=0.0003, fresh_from=500_000, netuid=np.arange(1, n + 1), name=list("abcd"), tao=np.array([1000.0, 2000, 3000, 500]),
+                alpha=np.array([100_000.0, 100_000, 100_000, 100_000]), held=np.array([200_000.0, 50_000, 100_000, 10_000]),
+                protocol=np.zeros(n), quote=np.full(n, 0.5), slow=np.array([0.01, 0.02, 0.03, 0.0]),
+                born=np.array([1000.0, 2000, 600_000, 999_500]), started=np.array([2000.0, 3000, 601_000, np.nan]), halving=np.full(n, 201_600.0))
+    return subnets.Network(**(base | change))
+
+
+class Hashes(unittest.TestCase):
+    def test_known_values(self):
+        self.assertEqual(xxh64(b""), 0xEF46DB3751D8E999)
+        self.assertEqual(twox(b"System", 128).hex(), "26aa394eea5630e07c48ae0c9558cef7")
+        self.assertEqual(twox(b"Account", 128).hex(), "b99d880ec681799c0cf30e8886371da9")
+
+
+class Rules(unittest.TestCase):
+    def test_slow_price_matches_block_by_block(self):
+        net = network(started=np.array([999_000.0, 3000, 601_000, np.nan]))
+        slow, price = net.slow.copy(), np.minimum(net.price, 1)
+        for b in range(1, 5001):
+            age = net.block + b - net.started
+            step = np.where(np.isnan(age), 0, net.weight * age / (age + net.halving))
+            slow = (1 - step) * slow + step * price
+        np.testing.assert_allclose(subnets.ahead(net, 5000), slow, rtol=1e-5)
+        self.assertEqual(slow[3], 0)
+
+    def test_queue_skips_the_protected_and_breaks_ties_by_age(self):
+        net = network()
+        self.assertEqual(list(subnets.queue(net)), [0, 1, 2])
+        self.assertEqual(list(subnets.queue(net, net.block + 500)), [3, 0, 1, 2])
+        self.assertEqual(list(subnets.queue(network(slow=np.array([0.02, 0.02, 0.01, 0])))), [2, 0, 1])
+
+    def test_a_sale_keeps_the_pool_rule(self):
+        for quote in (0.5, 0.4):
+            net = network(quote=np.full(4, quote))
+            sold, got = subnets.sale(net, 1, net.price[1] / 3)
+            tao, alpha = net.tao[1] - got, net.alpha[1] + sold
+            self.assertAlmostEqual((1 - quote) / quote * tao / alpha, net.price[1] / 3)
+            self.assertAlmostEqual(alpha ** (1 - quote) * tao ** quote, net.alpha[1] ** (1 - quote) * net.tao[1] ** quote, places=5)
+        self.assertEqual(subnets.sale(net, 1, 1.0), (0.0, 0.0))
+
+    def test_the_needed_sale_just_reaches_the_line(self):
+        net = network(immunity=10_000)
+        price, sold, got = subnets.needed(net, 1, 5000)
+        self.assertTrue(0 < got < net.tao[1])
+        held = net.price.copy()
+        held[1] = price
+        after = subnets.ahead(net, 5000, held)
+        self.assertAlmostEqual(after[1], after[0])
+        self.assertEqual(subnets.needed(net, 0, 5000)[2], 0)
+
+    def test_what_cannot_be_reached_is_infinite(self):
+        net = network(slow=np.array([0.0001, 0.02, 0.03, 0.0]), tao=np.array([10.0, 2000, 3000, 500]))
+        self.assertEqual(subnets.needed(net, 2, 10)[2], np.inf)
+        self.assertEqual(subnets.needed(net, 3, 10)[2], np.inf)
+
+    def test_payout_counts_the_pool_only_for_newer_subnets(self):
+        got = subnets.payout(network())
+        self.assertAlmostEqual(got[0], 1000 / 200_000)
+        self.assertAlmostEqual(got[2], 3000 / 200_000)
+
+    def test_registration_price_and_soonest_removal(self):
+        self.assertAlmostEqual(subnets.lock_cost(network(), 450), 150)
+        self.assertEqual(subnets.lock_cost(network(), 10**6), 1)
+        self.assertEqual(subnets.soonest(network()), 50)
+        self.assertEqual(subnets.soonest(network(limit=6)), 250)
+
+
+class Past(unittest.TestCase):
+    def test_ranking(self):
+        blank = lambda: [0] * (subnet_history.TOP + 1)
+        s = {k: blank() for k in ("born", "slow")} | {"immunity": 100}
+        for n, born, slow in ((1, 10, 5), (2, 20, 3), (3, 950, 1), (4, 5, 3)):
+            s["born"][n], s["slow"][n] = born, slow
+        self.assertEqual(subnet_history.ranking(s, 1000), [4, 2, 1])
+        self.assertEqual(subnet_history.ranking(s, 1050), [3, 4, 2, 1])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class Reward(unittest.TestCase):
+    def test_halves_when_half_of_what_is_left_has_been_issued(self):
+        self.assertEqual([subnets.reward(x) for x in (0, 10.4e6, 10.6e6, 15.7e6, 15.8e6)], [1, 1, 0.5, 0.5, 0.25])
+
+
+class Cheapest(unittest.TestCase):
+    def test_matches_trying_every_plan(self):
+        import itertools
+        net = network()
+        net.gap, net.lock_fall, net.min_lock, net.last_lock, net.last_lock_block = 2700, 7200, 1.0, 40.0, net.block - 900
+        for days in (1.5, 2.5):
+            total, when = subnets.cheapest(net, 3, np.array([days]))[0]
+            low = np.inf
+            for w in itertools.product(range(0, int(days * 8) + 1), repeat=3):
+                if sum(w) > days * 8 or w[0] < 2 or min(w[1:]) < 3:
+                    continue
+                last, spent = 40.0, 0.0
+                for j, g in enumerate(w):
+                    last = max(2 * last - last * (g + (j == 0)) / 8, 1.0)
+                    spent += last
+                low = min(low, spent)
+            self.assertAlmostEqual(total, low, delta=low * 0.01)
+            self.assertLessEqual(when[-1], days)
+
+    def test_too_soon_is_refused(self):
+        net = network()
+        net.gap, net.lock_fall, net.min_lock, net.last_lock, net.last_lock_block = 2700, 7200, 1.0, 40.0, net.block - 900
+        self.assertIsNone(subnets.cheapest(net, 3, np.array([0.5]))[0])

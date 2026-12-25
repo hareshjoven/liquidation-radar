@@ -1,0 +1,11 @@
+// Decodes a saved raw reading with the page's own code and prints the page's answers for Python to check.
+const fs = require("fs"), vm = require("vm");
+const page = fs.readFileSync(process.argv[2], "utf8"), ask = JSON.parse(fs.readFileSync(0, "utf8"));
+const D = JSON.parse(page.split('id="data">')[1].split("</script>")[0]);
+const math = page.split("//<math>")[1].split("//</math>")[0];
+const out = vm.runInNewContext(`${math};(() => {
+  const s = decode(ask.changes, D.keys, D.top, ask.block, 0), every = s.id.map((_, i) => i), safe_ = v => v === Infinity ? -1 : v;
+  return { s, price: every.map(i => spot(s, i)), payout: every.map(i => payout(s, i)), lock: ask.blocks.map(b => lock(s, b)), soonest: soonest(s),
+    ahead: ask.blocks.map(b => every.map(i => ahead(s, i, b))), queue: ask.blocks.map(b => queue(s, b).map(i => s.id[i])),
+    needed: ask.blocks.map(b => every.map(i => safe_(needed(s, i, b)))) } })()`, { D, ask, TextDecoder, Uint8Array });
+console.log(JSON.stringify(out));

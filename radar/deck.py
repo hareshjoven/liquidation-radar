@@ -1,0 +1,91 @@
+"""Write the pitch deck from the same data the pages use, so every number in it comes from a run."""
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+
+import numpy as np
+
+from radar import subnets
+
+HERE, OUT = Path(__file__).parent, Path("docs/deck/deck.html")
+DAY = subnets.DAY
+CSS = """@page{size:1280px 720px;margin:0}html,body{margin:0;background:var(--deep)}
+.slide{width:1280px;height:720px;overflow:hidden;position:relative;padding:58px 72px;break-after:page;background:var(--bg);display:flex;flex-direction:column}.slide:nth-child(even){background:var(--deep)}
+.slide h2{font-size:52px;max-width:22ch;margin:0 0 18px}.slide p{font-size:22px;line-height:1.42;max-width:52ch}.slide .big{font-size:150px;margin:0 0 6px}.slide small{font-size:16px;color:var(--dim)}
+.two{display:grid;grid-template-columns:5fr 7fr;gap:56px;align-items:center;flex:1}.two.even{grid-template-columns:1fr 1fr}.two.wide{overflow:visible;grid-template-columns:400px 1fr;gap:64px;margin-right:-72px}.two.wide .shot{border-radius:8px 0 0 8px}.shot{width:100%;border-radius:8px;display:block;box-shadow:0 18px 50px #0006}
+.foot{position:absolute;left:72px;right:72px;bottom:26px;display:flex;justify-content:space-between;color:var(--dim);font-size:15px}
+.seats{display:grid;grid-template-columns:repeat(20,1fr);gap:8px}.seats i{aspect-ratio:1;border-radius:4px;background:var(--cool)}.seats i.free{background:none;border:2px solid var(--hot)}
+.slide table{font-size:24px}.slide td,.slide th{white-space:normal;text-align:left;padding:13px 18px 13px 0;vertical-align:top}.slide th{font-size:17px}.slide td b{white-space:nowrap}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:44px;margin-top:22px}.cols{margin-top:34px}.cols h3{font-size:34px;font-stretch:85%;margin-bottom:12px}.cols p{font-size:25px}.last{margin-top:auto!important;margin-bottom:44px!important;font-size:25px!important;max-width:62ch!important}.dots{display:grid;grid-template-columns:repeat(17,1fr);gap:12px}.dots i{aspect-ratio:1;border-radius:50%;background:var(--hot)}svg text{font-size:17px!important}"""
+
+
+def network(r: dict) -> subnets.Network:
+    a = lambda k: np.array([np.nan if v is None else v for v in r[k]], float)
+    return subnets.Network(r["block"], r["limit"], r["immunity"], r["gap"], r["last"], r["lastBlock"], r["fall"], r["min"], r["weight"], r["fresh"], a("id").astype(int), r["name"],
+                           a("tao"), a("alpha"), a("held"), a("protocol"), a("quote"), a("slow"), a("born"), a("started"), a("halving"), r["dollar"])
+
+
+def curve(points: list, ticks: list) -> str:
+    w, h, left, x0, x1 = 680, 400, 80, points[0][0], points[-1][0]
+    x, y = lambda d: left + (d - x0) / (x1 - x0) * (w - left - 20), lambda v: h - 40 - (np.log10(v) - 1) / 4 * (h - 60)
+    grid = "".join(f'<line x1="{left}" x2="{w}" y1="{y(v):.0f}" y2="{y(v):.0f}" stroke="var(--line)"/><text x="{left - 12}" y="{y(v) + 6:.0f}" text-anchor="end">{v:,}</text>' for v in (10, 100, 1000, 10000, 100000))
+    days = "".join(f'<text x="{x(d):.0f}" y="{h - 6}" text-anchor="middle">{d} days</text>' for d in ticks)
+    line = "L".join(f"{x(d):.1f} {y(v):.1f}" for d, v in points)
+    return f'<svg viewBox="0 0 {w} {h}">{grid}{days}<path d="M{line}" fill="none" stroke="var(--hot)" stroke-width="4" stroke-linejoin="round"/></svg>'
+
+
+def slides() -> list[str]:
+    data = json.loads(Path("data/subnets/record.json").read_text())
+    r, plans, feeds = data["record"], data["cost"]["plans"], data["feeds"]
+    net, page = network(r), json.loads(re.search(r'id="data">(.*?)</script>', Path("dashboard/subnets.html").read_text(encoding="utf8"), re.S)[1])
+    date = lambda b: time.strftime("%d %B %Y", time.gmtime(r["time"] + b * 12)).lstrip("0")
+    first, order = [], subnets.queue(net, net.block, subnets.ahead(net, 0))
+    for d in range(61):
+        name = net.name[subnets.queue(net, net.block + d * DAY, subnets.ahead(net, d * DAY))[0]]
+        if not first or first[-1][1] != name:
+            first.append((d, name))
+    second = order[1]
+    sold = {d: float(subnets.needed(net, second, d * DAY)[2]) for d in (2, 7)}
+    ratio = (subnets.payout(net) / net.price)[~np.isnan(net.started)]
+    free, low = net.limit - net.count, min(p["total"] for p in plans)
+    cheap = next(p for p in plans if p["total"] <= low * 1.05)
+    past, managers = page["past"], feeds["managers"]
+    held = sum(str(net.netuid[i]) in managers["hold"] or int(net.netuid[i]) in managers["hold"] for i in order[:12])
+    shot = lambda name, text: f'<img class="shot" src="{name}.jpg" alt="{text}">'
+    seats = "".join(f'<i{" class=free" if k >= net.count else ""}></i>' for k in range(net.limit))
+    turns = "".join(f"<tr><td>{'Today' if not d else 'From ' + date(d * DAY)}</td><td><b>{n}</b></td></tr>" for d, n in first)
+    ahead_, dots = "", f'<div class="dots">{"<i></i>" * past["right"]}</div>'
+    if past.get("score"):
+        ahead_ = "<table><tr><th>Asked this long before</th><th>Removals</th><th>Today's order named it</th><th>Our projection named it</th></tr>" + "".join(
+            f"<tr><td>{s['days']} days</td><td>{s['cases']}</td><td>{s['today']['first']}</td><td>{s['projected']['first']}</td></tr>" for s in past["score"]) + "</table>"
+    return [
+        f'<div class="two wide"><div><p style="font-weight:600">Liquidation Radar for Bittensor</p><h2 style="font-size:76px">Which subnet falls next?</h2><p>See who is next in line to be removed, how thin the margin is, and what holders would get.</p></div>{shot("queue", "The page, with every subnet as a dot")}</div>',
+        f'<div class="two even"><div><h2>{net.limit} places. {net.count} are taken.</h2><p>Once all are taken, every new subnet pushes an old one out. Its token stops trading and holders are paid from its pool.</p><p>Right now that payout would be less than the market price for <b>{int((ratio < 1).sum())} of {len(ratio)}</b> trading subnets.</p></div><div><div class="seats">{seats}</div><p style="margin-top:20px"><small>Blue is taken, yellow is free. Bittensor block {net.block:,}.</small></p></div></div>',
+        f'<div class="two even"><div><h2>Slide forward and see who is first</h2><p>The chain ranks subnets by a slow-moving price. We run the chain\'s own formula forward up to 60 days, with market prices held still.</p><p>The first in line changes as newcomers lose their protection.</p></div><table><tr><th>If prices hold</th><th>First in line</th></tr>{turns}</table></div>',
+        f'<div class="two wide"><div><div class="big">{sold[2]:.0f} TAO</div><p>of selling, held down for two days, would put {net.name[second]} first in line. Its pool holds {net.tao[second]:,.0f} TAO.</p><p>Hold it for seven days and the answer is {sold[7]:,.0f} TAO. The page works this out for every subnet.</p></div>{shot("margin", "The margin tool")}</div>',
+        f'<div class="two"><div><h2>Forcing the first removal could cost {cheap["total"]:.0f} TAO</h2><p>{free} places are free, so it takes {free + 1} registrations. Rushing costs about {plans[0]["total"]:,.0f} TAO. Patience, {cheap["days"]:.0f} days of it, costs about {cheap["total"]:.0f}.</p><p><small>If nobody else registers. The last registration cost {net.last_lock:.0f} TAO, so others are registering.</small></p></div>{curve([(p["days"], p["total"]) for p in plans if p["days"] <= 45], [27, 33, 39, 45])}</div>',
+        f'<div class="two"><div><div class="big">{past["right"]} of {past["total"]}</div><p>past removals were named by the rule, asked one block before each.</p></div><div>{ahead_ or dots + "<p style='margin-top:26px'>Every removal since October 2025. Each dot is one the rule got right.</p>"}</div></div>',
+        '<h2 style="max-width:none">Others show who is at risk today</h2><div class="cols"><div><h3>The chain\'s real rule</h3><p>We use the slow price and the newcomer protection, as the chain does. Some tools rank by today\'s market price.</p></div><div><h3>Later, not just now</h3><p>The line changes when protection ends. We show who is first on each of the next 60 days.</p></div><div><h3>How thin the margin is</h3><p>Selling needed in TAO, the cost of forcing a removal, and what holders would be paid.</p></div></div><p class="last">We read the public descriptions of TAO.app\'s monitor, SubnetScope and SubnetPulse on 25 December 2026. None mentions all three.</p>',
+        f'<h2 style="max-width:none">Four subnets do the work</h2><table><tr><th>Subnet</th><th>What it does here</th><th>How it is read</th></tr><tr><td><b>19 blockmachine</b></td><td>Serves the chain data behind every number</td><td>Live, in the browser</td></tr><tr><td><b>30 Endure</b></td><td>Its miners forecast the price and worst fall of {len(feeds["risk"]["subnets"])} large subnets</td><td>Live, in the browser</td></tr><tr><td><b>88 Investing</b></td><td>{managers["count"]} model portfolios. {"All" if held == 12 else held} {"" if held == 12 else "of the "}12 subnets nearest the exit are still held in some</td><td>Saved copy, about ten days late at best</td></tr><tr><td><b>123 MANTIS</b></td><td>Miners\' sealed price forecasts, opened when their key is published</td><td>Saved hourly, opened in the browser</td></tr></table>',
+        f'<div class="two wide"><div><h2>Sealed forecasts, opened in front of you</h2><p>Each one is locked until a public random number appears. The browser fetches it and does the unlocking itself.</p><p>We don\'t know yet if they are any good. We will score them once, after 17 January 2027, by rules written first.</p></div>{shot("sealed", "Three opened forecasts and three still sealed")}</div>',
+        f'<div class="two wide"><div><h2>The same question on Ethereum</h2><p>Our second page asks what is the gentlest crash that breaks Aave and Compound. It rebuilds every borrower from chain data, and you can try to beat its answer by hand.</p></div>{shot("ethereum", "The break the market game")}</div>',
+        '<h2>Who it is for</h2><div class="cols"><div><h3>Subnet teams</h3><p>How far am I from the exit, and how much would it cost somebody to push me there?</p></div><div><h3>Token holders</h3><p>If this subnet goes, what am I paid, and when could that happen?</p></div><div><h3>Portfolio builders</h3><p>Which of my subnets share the same risk of removal?</p></div></div><p class="last">The page is one free file with no server, so it costs nothing to run or copy. The plan is to share it with subnet teams first, then charge teams and funds for alerts on their own subnets. It has no users yet.</p>',
+        '<h2>What we know and don\'t</h2><div class="cols"><div><h3>It works today</h3><p>Both pages run. The browser and Python give the same answers on the same block, checked by tests.</p></div><div><h3>What failed</h3><p>Our first big idea, a "reproduction number" for liquidations, lost to simple counting. We dropped it and say so.</p></div><div><h3>Not known yet</h3><p>Whether prices hold still (they won\'t), whether the miners\' forecasts help, and what an outside review would find.</p></div></div><p class="last">Next: alerts, more subnets as sources, and the January scores, published either way.</p>',
+    ]
+
+
+def build() -> None:
+    style = re.search(r"<style>(.*?)</style>", (HERE / "dashboard.html").read_text(encoding="utf8"), re.S)[1]
+    pages = slides()
+    body = "".join(f'<section class="slide">{s}<div class="foot"><span>Liquidation Radar</span><span>{k + 1}</span></div></section>' for k, s in enumerate(pages))
+    font = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=block">'
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(f'<!doctype html><html lang="en"><meta charset="utf-8"><title>Liquidation Radar deck</title>{font}<style>{style}{CSS}</style><body>{body}</body></html>', encoding="utf8")
+    print(f"{OUT}: {len(pages)} slides")
+
+
+if __name__ == "__main__":
+    build()
