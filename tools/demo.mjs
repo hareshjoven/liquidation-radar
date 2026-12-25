@@ -45,7 +45,7 @@ async function film(){
   await say(text('#runSay')+'');
   await show('#rule',20);const law=k=>button('.rules',['Older rule','Newer rule','Our rule'][k]);await press(law(0));
   await say('Could a better payout rule stop that? The older of Bittensor\\u2019s two pays people for buying just before a removal, in '+need(text('#ruleSay'),/In (\\d+) subnets/)[0]+' subnets.');
-  await press(law(1));await say('The newer one makes holders race to sell in every subnet. We proved any rule that looks only at the pool does one or the other.');
+  await press(law(1));await say('The newer one makes holders race to sell in every subnet. We proved that no rule which looks only at the pool can avoid both.');
   await press(law(2));await say('Our rule undoes last week\\u2019s buying before it pays. On its own, buying late never pays off, and '+need(text('#ruleSay'),/holders in (\\d+) subnets/)[0]+' subnets have neither problem.');
   const [right,tried]=need(text('#pastTitle'),/(\\d+) out of (\\d+)/);await show($('#pastTitle'));
   await say('Is the rule right? It named the correct subnet in '+right+' of '+tried+' removals since October 2025.');

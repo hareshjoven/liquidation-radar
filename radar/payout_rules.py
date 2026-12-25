@@ -17,13 +17,20 @@ def newer(net: subnets.Network) -> subnets.Network:
     return replace(net, fresh_from=-1)
 
 
+def funded(net: subnets.Network) -> np.ndarray:
+    """TAO left in each pool once the chain has sold the shared funds' alpha."""
+    return net.tao * (net.alpha / np.maximum(net.alpha + net.basket, 1e-300)) ** ((1 - net.quote) / net.quote)
+
+
 def undo(net: subnets.Network, recent: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Our rule: TAO for each alpha bought in the last week, and for each alpha held longer. `recent` is how much was bought.
 
-    Late alpha gets an equal share, or what selling all of it back into the pool would bring if that is less."""
+    The shared funds' alpha is sold first. Late alpha then gets an equal share, or what selling all of it back would bring if that is less."""
     net, power = older(net), (1 - net.quote) / net.quote
-    each, back = subnets.payout(net), -net.tao * np.expm1(power * np.log(net.alpha / (net.alpha + recent)))
-    without = replace(net, tao=net.tao - back, alpha=net.alpha + recent, held=net.held - recent)
+    pool = net.alpha + net.basket
+    more = np.divide(recent, pool, out=np.zeros_like(pool), where=pool > 0)
+    each, back = subnets.payout(net), -funded(net) * np.expm1(-power * np.log1p(more))
+    without = replace(net, tao=funded(net) - back, alpha=pool + recent, held=net.held - net.basket - recent, basket=np.zeros_like(pool))
     undone = recent * each > back
     return np.where(undone, np.divide(back, recent, out=np.zeros_like(back), where=recent > 0), each), np.where(undone, subnets.payout(without), each)
 
@@ -36,12 +43,16 @@ def lows(kept: tuple, week: int, before, now) -> tuple:
     return week, min(this, now), last
 
 
-def late(net: subnets.Network, rule=lambda after, x: subnets.payout(after)) -> np.ndarray:
-    """Most TAO that somebody could gain in each subnet by buying just before a removal and being paid out, if nobody else trades."""
+def late(net: subnets.Network, rule=lambda after, x: (subnets.payout(after),) * 2, old: float = 0, funds: float = 0) -> np.ndarray:
+    """Most TAO that somebody could gain in each subnet by buying just before a removal and being paid out, if nobody else trades.
+
+    They may already own some of the older alpha and of the shared funds, given as shares. The gain is linear in both."""
     share = np.geomspace(1e-9, 0.999, 3000)[:, None]
     x, cost = share * net.alpha, net.tao * np.expm1(-(1 - net.quote) / net.quote * np.log1p(-share))
     after = replace(net, tao=net.tao + cost, alpha=net.alpha - x, held=net.held + x)
-    return np.nanmax(x * rule(after, x) - cost, axis=0, initial=0)
+    own = lambda n, each: old * (net.held - net.basket) * each + funds * (n.tao - funded(n))
+    recent, long = rule(after, x)
+    return np.nanmax(x * recent - cost + own(after, long) - own(net, rule(net, 0 * net.alpha)[1]), axis=0, initial=0)
 
 
 def compare(net: subnets.Network) -> dict:
@@ -49,7 +60,7 @@ def compare(net: subnets.Network) -> dict:
     old, new, out = older(net), newer(net), {}
     stop = {k: np.array([subnets.rush(n, i) for i in on]) for k, n in (("older", old), ("newer", new))}
     gain = {"older": late(old)[on], "newer": late(new)[on]}
-    stop["undo"], gain["undo"] = stop["older"], late(old, lambda after, x: undo(after, x)[0])[on]
+    stop["undo"], gain["undo"] = stop["older"], late(old, lambda after, x: undo(after, x))[on]
     for k in stop:
         free, race = gain[k] > 1e-6, stop[k] > 0
         out[k] = {"free": int(free.sum()), "race": int(race.sum()), "neither": int((~free & ~race).sum()), "both": int((free & race).sum()),

@@ -31,7 +31,7 @@ class Rules(unittest.TestCase):
     def test_undoing_late_buying_leaves_nothing_to_gain(self):
         rng, seen = random.Random(9), set()
         amount = lambda low, high: Fraction(rng.randint(low, high), rng.randint(1, 9))
-        for _ in range(4000):  # one person with some old tokens, several wallets, buying and selling in any order
+        for _ in range(4000):  # one person with some old tokens, a part of the shared funds and several wallets, buying and selling in any order
             tao, start, long, funds, chain = amount(1, 300), amount(1, 300), amount(1, 300), rng.choice((0, amount(1, 300))), rng.choice((0, amount(1, 99)))
             worth = lambda tokens: tao * start / tokens
             pool, mine = start, long * rng.choice((0, 1, Fraction(rng.randint(1, 19), 20)))
@@ -46,13 +46,18 @@ class Rules(unittest.TestCase):
             held = long - mine + sum(now) + chain
             if held == late:
                 continue
-            each, back = worth(pool + funds) / held, worth(pool) - worth(pool + late)
+            each, back = worth(pool + funds) / held, worth(pool + funds) - worth(pool + funds + late)
             undone = late * each > back
             paid, rest = (back, worth(pool + late + funds) / (held - late)) if undone else (late * each, each)
-            got = tao - worth(pool) + paid + kept * rest
-            sold = mine - kept
-            waited = tao - worth(start + sold) + (kept * worth(start + sold + funds) / (long + chain - sold) if kept else 0)
-            (self.assertEqual if undone else self.assertLessEqual)(got, waited)  # never better than buying nothing, and the same if the buying was undone
+            sold, part = mine - kept, rng.choice((0, Fraction(1, 20), 1))
+            got = tao - worth(pool) + paid + kept * rest + part * (worth(pool) - worth(pool + funds))
+            before = worth(start + sold + funds) / (long + chain - sold)
+            waited = tao - worth(start + sold) + kept * before + part * (worth(start + sold) - worth(start + sold + funds))
+            self.assertLessEqual(got, waited)  # never better than buying nothing
+            self.assertGreaterEqual(rest, before)  # and nobody else gets less for it
+            self.assertGreaterEqual(worth(pool) - worth(pool + funds), worth(start + sold) - worth(start + sold + funds))
+            if undone:
+                self.assertEqual(rest, before)
             seen.add((undone, funds > 0, len(now) > 1))
         self.assertEqual(len(seen), 8)
 
@@ -80,12 +85,24 @@ class Rules(unittest.TestCase):
             recent = rng.uniform(0, 1, 4) * (net.held - net.basket)
             new, long = payout_rules.undo(net, recent)
             power = (1 - net.quote) / net.quote
-            back = net.tao * (1 - (net.alpha / (net.alpha + recent)) ** power)
+            pool = net.alpha + net.basket
+            left = net.tao * (net.alpha / pool) ** power
+            back = left * (1 - (pool / (pool + recent)) ** power)
             undone, each = new * (1 + 1e-9) < long, subnets.payout(payout_rules.older(net))
             np.testing.assert_allclose((new * recent)[undone], back[undone])
             np.testing.assert_allclose(new[~undone], each[~undone])
-            left = np.where(undone, (net.tao - back) * ((net.alpha + recent) / (net.alpha + recent + net.basket)) ** power, each * (net.held - net.basket - recent))
-            np.testing.assert_allclose(long * (net.held - net.basket - recent), left)
+            np.testing.assert_allclose(long * (net.held - net.basket - recent) + new * recent, left)
+
+    def test_owning_older_tokens_or_shared_funds_does_not_help_either(self):
+        rng, helped = np.random.default_rng(8), 0
+        for _ in range(25):
+            net = payout_rules.older(network(tao=rng.uniform(10, 1e5, 4), alpha=rng.uniform(1e3, 1e6, 4), held=rng.uniform(1e4, 3e6, 4), basket=rng.uniform(0, 9e3, 4),
+                                             protocol=rng.uniform(0, 1e5, 4), quote=rng.uniform(0.3, 0.7, 4)))
+            for old, funds in ((0, 0), (0, 1), (1, 0), (1, 1), (0.3, 0.6)):
+                self.assertLess((payout_rules.late(net, payout_rules.undo, old, funds) / net.tao).max(), 1e-9)
+                self.assertLess((payout_rules.late(replace(net, protocol=0 * net.protocol), payout_rules.undo, old, funds) / net.tao).max(), 1e-9)  # nor if the chain's own tokens get nothing
+                helped += (payout_rules.late(net, old=old, funds=funds) > 1e-6).sum()
+        self.assertGreater(helped, 0)  # under the older rule it sometimes does
 
     def test_no_subnet_escapes_both_problems(self):
         rng = np.random.default_rng(4)
