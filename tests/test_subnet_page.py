@@ -87,6 +87,8 @@ class Page(unittest.TestCase):
         for k, b in enumerate(BLOCKS):
             self.assertAlmostEqual(p["lock"][k], subnets.lock_cost(n, b), places=5)
             slow = subnets.ahead(n, b)
+            if b:
+                self.assertEqual(p["feared"][k], subnets.feared(n, b).tolist())
             np.testing.assert_allclose(p["ahead"][k], slow, rtol=1e-6)
             self.assertEqual(p["queue"][k], n.netuid[subnets.queue(n, n.block + b, slow)].tolist())
             sold = [subnets.needed(n, i, b)[2] for i in range(n.count)]

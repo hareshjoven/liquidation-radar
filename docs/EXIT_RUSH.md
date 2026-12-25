@@ -38,10 +38,17 @@ always add up to `T·H/(H+A)`. In an older one they always add up to `T`. A rush
 With shared funds it does change the total. The funds' tokens are sold last, so whoever leaves first also leaves them a worse price. On the reading below,
 holders in the most extreme subnet would together get more than twice as much if all of them left first.
 
+## When the fear makes itself true
+
+The chain removes the subnet with the lowest slow-moving price, and a rush pushes that price down. So for some subnets the rush is enough to cause the
+removal it fears. `feared` in `radar/subnets.py` finds them: it sells as many tokens as the rush would, holds the price there for a week, and asks
+whether the subnet is then first in line although it would not have been otherwise.
+
 ## Measured
 
 On 25 December 2026, with each pool's own weights instead of equal ones: 139 trading subnets. In all 35 newer ones selling next beats waiting at every
 point. Of the 104 older ones, a rush never starts in 43, and in the other 61 it stops before 49% of holders' tokens are sold.
+For 8 subnets, all newer ones, the rush alone would put them first in line within a week.
 
 ## What it leaves out
 

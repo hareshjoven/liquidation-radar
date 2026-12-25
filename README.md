@@ -23,8 +23,8 @@ Other tools list the subnets most at risk today. This page adds what we could no
   the pool's own pricing rule, and says how little buying would lift a subnet past the next one.
 - **The payout against the price.** What each token would be paid if its subnet were removed now, next to what it trades for.
 - **A rush for the exit.** If a removal were certain, would holders do better by leaving or by waiting? In every subnet registered since June 2026,
-  leaving first always pays more, down to the last token. Older ones have a brake. We found nobody who had worked this out;
-  [the proof](docs/EXIT_RUSH.md) is one page.
+  leaving first always pays more, down to the last token. Older ones have a brake. For some, the rush alone would put
+  them first in line: the fear makes itself true. We found nobody who had worked this out; [the proof](docs/EXIT_RUSH.md) is one page.
 - **The earliest possible date, and what it would cost.** The cheapest way to fill the free places and trigger the first removal, solved by working
   backwards over price and time.
 - **A card for a subnet's own site.** Any subnet's place in line as a small live card. Copy one line of code from the page. The visitor's browser reads the chain, so it needs no key and

@@ -108,6 +108,17 @@ class Rules(unittest.TestCase):
         self.assertEqual(subnets.rush(net, 2), 1)  # a newer subnet
         self.assertEqual(subnets.rush(network(held=np.array([0.0, 1, 1, 1])), 0), 0)
 
+    def test_a_rush_can_make_its_own_fear_come_true(self):
+        net = network(protocol=np.array([0.0, 0, 0, 0]), slow=np.array([0.01, 0.012, 0.03, 0.0]), born=np.array([1000.0, 2000, 600_000, 1_400_000]))
+        week = 7 * subnets.DAY
+        got = subnets.feared(net, week)
+        for i in range(3):
+            stop = subnets.rush(net, i) * net.held[i]
+            out = net.tao[i] * (1 - net.alpha[i] / (net.alpha[i] + stop))
+            rank = subnets.place(net, i, 0, week)[0]
+            self.assertEqual(got[i], rank > 1 and subnets.place(net, i, -out, week)[0] == 1)
+        self.assertTrue(got.any())
+
     def test_nobody_in_a_newer_subnet_gains_by_staying(self):
         rng = random.Random(5)
         amount = lambda low, high: Fraction(rng.randint(low, high), rng.randint(1, 50))

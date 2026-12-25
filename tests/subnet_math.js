@@ -7,7 +7,7 @@ const out = vm.runInNewContext(`${math};(() => {
   const s = decode(ask.changes, D.keys, D.top, ask.block, 0), every = s.id.map((_, i) => i), safe_ = v => v === Infinity ? -1 : v;
   return { s, price: every.map(i => spot(s, i)), payout: every.map(i => payout(s, i)), lock: ask.blocks.map(b => lock(s, b)), soonest: soonest(s),
     accounts: ask.addresses.map(account), stakes: ask.stakes.map(x => [...stakes(x)]), sold: every.map(i => proceeds(s, i, ask.sold[i])),
-    rush: every.map(i => s.started[i] === null ? null : rush(s, i)), stay: every.map(i => payout(s, i, (s.held[i] - s.basket[i]) * .3)),
+    feared: ask.blocks.map(b => feared(s, b)), rush: every.map(i => s.started[i] === null ? null : rush(s, i)), stay: every.map(i => payout(s, i, (s.held[i] - s.basket[i]) * .3)),
     ahead: ask.blocks.map(b => every.map(i => ahead(s, i, b))), queue: ask.blocks.map(b => queue(s, b).map(i => s.id[i])),
     push: ask.push.map(([i, x, b]) => pusher(s, i, b).at(x)), climb: ask.climb.map(([i, n, b]) => safe_(pusher(s, i, b).climb(n))),
     needed: ask.blocks.map(b => every.map(i => safe_(needed(s, i, b)))) } })()`, { D, ask, TextDecoder, TextEncoder, Uint8Array });

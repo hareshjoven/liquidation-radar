@@ -201,6 +201,17 @@ def rush(net: Network, i: int) -> float:
     return low
 
 
+def feared(net: Network, blocks: float) -> np.ndarray:
+    """Subnets whose own rush for the exit would make them the next to go after `blocks`, if its price holds. The fear makes itself true."""
+    out, safe, slow = np.zeros(net.count, bool), net.protected(net.block + blocks), ahead(net, blocks)
+    for i in np.flatnonzero(~safe & ~np.isnan(net.started)):
+        others = ~safe & (np.arange(net.count) != i)
+        if others.any() and slow[i] >= slow[others].min():
+            sold = rush(net, i) * (net.held[i] - net.basket[i])
+            out[i] = net.price[i] * (net.alpha[i] / (net.alpha[i] + sold)) ** (1 / net.quote[i]) < needed(net, i, blocks)[0]
+    return out
+
+
 def lock_cost(net: Network, blocks: float) -> float:
     """What registering costs some blocks from now if nobody registers first."""
     passed = net.block + blocks - net.last_lock_block
