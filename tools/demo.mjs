@@ -38,6 +38,8 @@ async function film(){
   const iota=[...$('#pick').options].find(o=>/iota/i.test(o.text));$('#pick').value=iota.value;$('#pick').dispatchEvent(new (W().Event)('change',{bubbles:true}));await show('#views');
   await point('#held');await say(text('#held')+' model portfolios on subnet 88 hold iota.');
   await point('#expect');await say('Miners on subnet 30 expect its worst fall this month to be about '+need(text('#expect'),/([\\d.]+ ?%)/)[0]+'.');
+  if($('#buyers')){await show('#buyers');await point('#buy51');await say('Do real customers pay for the work? On subnet 51, renters were billed '+text('#buy51')+' of what its new tokens are worth.');
+    await point('#buy64');await say('On subnet 64 it is '+text('#buy64')+', at list prices and counting free use.')}
   await show($('#costTitle'));const [rush]=need(text('#costText'),/the bill is about ([\\d,]+) TAO/),[days,slow]=need(text('#costText'),/Take (\\d+) and it is about (\\d+)/);
   await say('Forcing the first removal would cost about '+rush+' TAO in a hurry. Over '+days+' days it is about '+slow+', if nobody else registers.',600);
   const [right,tried]=need(text('#pastTitle'),/(\\d+) out of (\\d+)/);await show($('#pastTitle'));
