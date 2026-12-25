@@ -18,7 +18,8 @@ if __name__ == "__main__":
     every = list(names(unittest.defaultTestLoader.discover(str(ROOT / "tests"), top_level_dir=str(ROOT))))
     if any("_FailedTest" in x for x in every):
         sys.exit(f"could not load the tests: {every}")
-    runs = [subprocess.Popen([sys.executable, "-W", "ignore", "-m", "unittest", *every[k::parts]], cwd=ROOT, stdin=subprocess.DEVNULL,
+    classes = sorted({x.rsplit(".", 1)[0] for x in every})  # one class stays together, so its setup runs once
+    runs = [subprocess.Popen([sys.executable, "-W", "ignore", "-m", "unittest", *classes[k::parts]], cwd=ROOT, stdin=subprocess.DEVNULL,
                              stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True) for k in range(parts)]
     said = [r.communicate()[1] for r in runs]
     ran = sum(int(line.split()[1]) for text in said for line in text.splitlines() if line.startswith("Ran "))
