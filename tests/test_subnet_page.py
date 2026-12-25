@@ -1,5 +1,7 @@
 import gzip
+import hashlib
 import json
+import random
 import shutil
 import subprocess
 import unittest
@@ -11,6 +13,37 @@ from radar import subnets
 
 PAGE, CHAIN = Path("dashboard/subnets.html"), Path("tests/fixtures/subnets.json.gz")
 BLOCKS = [0, 3600, 50_400, 216_000, 432_000]
+LETTERS = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def address(key: bytes, kind: int = 42) -> str:
+    body = bytes([kind]) + key
+    n, out = int.from_bytes(body + hashlib.blake2b(b"SS58PRE" + body).digest()[:2], "big"), ""
+    while n:
+        n, k = divmod(n, 58)
+        out = LETTERS[k] + out
+    return out
+
+
+def compact(n: int) -> bytes:
+    for bits, mode in ((6, 0), (14, 1), (30, 2)):
+        if n < 1 << bits:
+            return (n << 2 | mode).to_bytes(1 << mode, "little")
+    size = max((n.bit_length() + 7) // 8, 4)
+    return bytes([size - 4 << 2 | 3]) + n.to_bytes(size, "little")
+
+
+def stake_list(rows: list[tuple[int, int]]) -> str:
+    """The chain's own layout: hotkey, coldkey, subnet, stake, locked, two emissions, drain, registered."""
+    each = (b"\x01" * 32 + b"\x02" * 32 + b"".join(map(compact, (n, a, 5, 70_000, 2**40, 0))) + b"\x01" for n, a in rows)
+    return "0x" + (compact(len(rows)) + b"".join(each)).hex()
+
+
+rng = random.Random(7)
+KEYS = [bytes(32), b"\xff" * 32] + [rng.randbytes(32) for _ in range(40)]
+WRONG = [address(KEYS[5])[:-1] + ("a" if address(KEYS[5])[-1] != "a" else "b"), address(KEYS[6], 0), address(KEYS[7])[:-1], "", "0x" + "ab" * 32, "1" * 64, "z" * 64]
+STAKES = [[], [(0, 4_379_956)], [(121, 320_373_732_442_601), (121, 435_961_068_305), (7, 0), (3, 63), (4, 64), (5, 16_383), (6, 16_384), (8, 2**30 - 1), (9, 2**30), (300, 2**52)]]
+STAKES.append([(n % 160, rng.randrange(10**15)) for n in range(400)])
 
 
 @unittest.skipUnless(shutil.which("node") and PAGE.exists(), "needs node and a built page")
@@ -18,7 +51,9 @@ class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         saved = json.loads(gzip.decompress(CHAIN.read_bytes()))
-        run = subprocess.run(["node", "tests/subnet_math.js", str(PAGE)], input=json.dumps(saved["raw"] | {"blocks": BLOCKS}), capture_output=True, encoding="utf8", check=True)
+        cls.sold = [0.0 if v is None else v * rng.choice([0, 1e-6, 1e-3, 0.1, 1, 5]) for v in saved["record"]["alpha"]]
+        more = {"blocks": BLOCKS, "addresses": [address(k) for k in KEYS] + WRONG, "stakes": [stake_list(r) for r in STAKES], "sold": cls.sold}
+        run = subprocess.run(["node", "tests/subnet_math.js", str(PAGE)], input=json.dumps(saved["raw"] | more), capture_output=True, encoding="utf8", check=True)
         cls.page, cls.rec = json.loads(run.stdout), saved["record"]
         r, a = cls.rec, lambda x: np.array([np.nan if v is None else v for v in x], float)
         cls.net = subnets.Network(r["block"], r["limit"], r["immunity"], r["gap"], r["last"], r["lastBlock"], r["fall"], r["min"], r["weight"], r["fresh"], a(r["id"]).astype(int), r["name"],
@@ -44,6 +79,29 @@ class Page(unittest.TestCase):
             self.assertEqual(p["queue"][k], n.netuid[subnets.queue(n, n.block + b, slow)].tolist())
             sold = [subnets.needed(n, i, b)[2] for i in range(n.count)]
             np.testing.assert_allclose(p["needed"][k], [-1 if v == np.inf else v for v in sold], rtol=1e-4, atol=1e-4)
+
+    def test_a_wallet_address_is_read_or_refused(self):
+        self.assertEqual(self.page["accounts"], ["0x" + k.hex() for k in KEYS] + [None] * len(WRONG))
+
+    def test_stakes_are_added_up_by_subnet(self):
+        for got, rows in zip(self.page["stakes"], STAKES, strict=True):
+            want = {}
+            for n, a in rows:
+                if a:
+                    want[n] = want.get(n, 0) + a / 1e9
+            got = dict(got)
+            self.assertEqual(got.keys(), want.keys())
+            for n in want:
+                self.assertAlmostEqual(got[n], want[n], delta=1e-6)
+
+    def test_selling_brings_what_python_says(self):
+        n = self.net
+        for i, (sold, got) in enumerate(zip(self.sold, self.page["sold"], strict=True)):
+            if not np.isnan(n.started[i]) and sold:
+                price = n.price[i] / (1 + sold / n.alpha[i]) ** (1 / n.quote[i])
+                alpha, tao = subnets.sale(n, i, price)
+                self.assertAlmostEqual(alpha / sold, 1, places=6)
+                self.assertAlmostEqual(got, tao, delta=1e-6 * max(tao, 1e-3))
 
 
 if __name__ == "__main__":

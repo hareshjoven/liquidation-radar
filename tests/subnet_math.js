@@ -6,6 +6,7 @@ const math = page.split("//<math>")[1].split("//</math>")[0];
 const out = vm.runInNewContext(`${math};(() => {
   const s = decode(ask.changes, D.keys, D.top, ask.block, 0), every = s.id.map((_, i) => i), safe_ = v => v === Infinity ? -1 : v;
   return { s, price: every.map(i => spot(s, i)), payout: every.map(i => payout(s, i)), lock: ask.blocks.map(b => lock(s, b)), soonest: soonest(s),
+    accounts: ask.addresses.map(account), stakes: ask.stakes.map(x => [...stakes(x)]), sold: every.map(i => proceeds(s, i, ask.sold[i])),
     ahead: ask.blocks.map(b => every.map(i => ahead(s, i, b))), queue: ask.blocks.map(b => queue(s, b).map(i => s.id[i])),
-    needed: ask.blocks.map(b => every.map(i => safe_(needed(s, i, b)))) } })()`, { D, ask, TextDecoder, Uint8Array });
+    needed: ask.blocks.map(b => every.map(i => safe_(needed(s, i, b)))) } })()`, { D, ask, TextDecoder, TextEncoder, Uint8Array });
 console.log(JSON.stringify(out));

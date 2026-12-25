@@ -1,6 +1,6 @@
 # Demo video script
 
-Length: about two and a half minutes. Screen recording of `dashboard/subnets.html`, 1280 by 720, with a voice over it. Numbers in brackets change with the
+Length: about two and three quarter minutes. Screen recording of `dashboard/subnets.html`, 1280 by 720, with a voice over it. Numbers in brackets change with the
 chain, so read them off the page on the day.
 
 | Time | On screen | Say |
@@ -9,12 +9,13 @@ chain, so read them off the page on the day.
 | 0:12 | Point at the big name and the yellow dot | "Today it's [Nepher Robotics]. These numbers aren't from a server. My browser just read them from the chain, through subnet 19." |
 | 0:25 | Press Play and let the slider run to 60 days | "Now I run the chain's own formula forward, as if prices stayed put. Watch the name change as newcomers lose their protection. It's a what-if: tested on the past, it did no better than today's order." |
 | 0:45 | Scroll to the margin tool, showing [Ralph] | "How safe is one subnet? This is how much selling would put it first in line. For [Ralph], about [5] TAO for the next few days, then [275] once another subnet becomes the one to beat." |
-| 1:05 | Pick iota, scroll to the two other subnets | "Two more subnets have an opinion. [24 of 44] model portfolios on subnet 88 hold it. Miners on subnet 30 expect a worst fall of about [19] percent this month." |
-| 1:22 | The cost curve | "What would it cost to force the first removal? In a hurry, about [29,000] TAO. If you wait [37] days and nobody else registers, about [18]." |
-| 1:38 | The check against the past | "Does the rule work? We went back over every removal since October 2025. It named the right subnet 68 times out of 68." |
-| 1:50 | Sealed forecasts. Press "Try it early" on a locked one, then "Open it" on a ready one | "These are sealed price forecasts from subnet 123. This one can't be opened yet, by me or by you. This one can, and my browser does the maths itself." |
-| 2:08 | Switch to `dashboard/index.html`, press Our best | "The same question on Ethereum: what is the gentlest crash that breaks a hundred million dollars of loans? You can try to beat it, but the page proves nothing smaller works." |
-| 2:22 | Back to the top of the Bittensor page | "We don't know yet whether those forecasts are any good. We score them once in January, by rules we wrote first, and publish the result either way." |
+| 1:03 | Scroll to the wallet box, press "Show an invented example" | "And what about the ones you hold? Paste a wallet address, nothing to connect, and it shows which are near the exit and what you'd be paid. This one is invented." |
+| 1:18 | Pick iota, scroll to the two other subnets | "Two more subnets have an opinion. [24 of 44] model portfolios on subnet 88 hold it. Miners on subnet 30 expect a worst fall of about [19] percent this month." |
+| 1:35 | The cost curve | "What would it cost to force the first removal? In a hurry, about [29,000] TAO. If you wait [37] days and nobody else registers, about [18]." |
+| 1:51 | The check against the past | "Does the rule work? We went back over every removal since October 2025. It named the right subnet 68 times out of 68." |
+| 2:03 | Sealed forecasts. Press "Try it early" on a locked one, then "Open it" on a ready one | "These are sealed price forecasts from subnet 123. This one can't be opened yet, by me or by you. This one can, and my browser does the maths itself." |
+| 2:21 | Switch to `dashboard/index.html`, press Our best | "The same question on Ethereum: what is the gentlest crash that breaks a hundred million dollars of loans? You can try to beat it, but the page proves nothing smaller works." |
+| 2:35 | Back to the top of the Bittensor page | "We don't know yet whether those forecasts are any good. We score them once in January, by rules we wrote first, and publish the result either way." |
 
 ## Before recording
 
