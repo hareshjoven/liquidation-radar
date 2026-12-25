@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from radar import subnet_history, subnets
+from radar import payout_check, subnet_history, subnets
 from radar.substrate import twox, xxh64
 
 
@@ -11,7 +11,7 @@ def network(**change):
     base = dict(block=1_000_000, limit=4, immunity=1000, gap=100, last_lock=100.0, last_lock_block=999_950, lock_fall=1000, min_lock=1.0,
                 weight=0.0003, fresh_from=500_000, netuid=np.arange(1, n + 1), name=list("abcd"), tao=np.array([1000.0, 2000, 3000, 500]),
                 alpha=np.array([100_000.0, 100_000, 100_000, 100_000]), held=np.array([200_000.0, 50_000, 100_000, 10_000]),
-                protocol=np.zeros(n), quote=np.full(n, 0.5), slow=np.array([0.01, 0.02, 0.03, 0.0]),
+                basket=np.zeros(n), protocol=np.zeros(n), quote=np.full(n, 0.5), slow=np.array([0.01, 0.02, 0.03, 0.0]),
                 born=np.array([1000.0, 2000, 600_000, 999_500]), started=np.array([2000.0, 3000, 601_000, np.nan]), halving=np.full(n, 201_600.0))
     return subnets.Network(**(base | change))
 
@@ -68,6 +68,18 @@ class Rules(unittest.TestCase):
         got = subnets.payout(network())
         self.assertAlmostEqual(got[0], 1000 / 200_000)
         self.assertAlmostEqual(got[2], 3000 / 200_000)
+        self.assertEqual(subnets.payout(network(held=np.array([0.0, 1, 1, 1])))[0], 0)
+
+    def test_the_shared_funds_are_sold_before_holders_are_paid(self):
+        got = subnets.payout(network(basket=np.array([25_000.0, 0, 25_000, 10_000])))
+        self.assertAlmostEqual(got[0], 1000 * 0.8 / 175_000)
+        self.assertAlmostEqual(got[2], 3000 * 0.8 / (75_000 + 125_000))
+        self.assertEqual(got[3], 0)  # nobody but the funds holds any
+
+    def test_payout_known_before_subnet_57_was_removed(self):
+        early = {"tao": 1107842496834, "alpha": 587525239745329, "protocol": 70615680938887, "born": 8057320, "newer": 8334450, "quote": 0.5, "more": [0, 0, 0]}
+        paid = 0.0015537519679697967  # what every holder but the owner got for one alpha
+        self.assertLess(abs(payout_check.ahead(early, 54473.580450515, 636367.108123703) / paid - 1), 1e-5)
 
     def test_registration_price_and_soonest_removal(self):
         self.assertAlmostEqual(subnets.lock_cost(network(), 450), 150)

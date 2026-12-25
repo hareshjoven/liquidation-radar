@@ -20,10 +20,10 @@ ROOT = Path("data/subnets")
 OUT = Path("dashboard/subnets.html")
 TOP = 160
 P = subnets.PALLET
-MAPS = {"added": "NetworksAdded", "tao": "SubnetTAO", "alpha": "SubnetAlphaIn", "held": "SubnetAlphaOut", "protocol": "SubnetProtocolAlpha", "slow": "SubnetMovingPrice",
+MAPS = {"added": "NetworksAdded", "tao": "SubnetTAO", "alpha": "SubnetAlphaIn", "held": "TotalAlphaStaked", "basket": "SubnetBasketLiveAlpha", "protocol": "SubnetProtocolAlpha", "slow": "SubnetMovingPrice",
         "born": "NetworkRegisteredAt", "first": "FirstEmissionBlockNumber", "halving": "EMAPriceHalvingBlocks", "who": "SubnetIdentitiesV3"}
 ONES = {"limit": "SubnetLimit", "immunity": "NetworkImmunityPeriod", "gap": "NetworkRateLimit", "last": "NetworkLastLockCost", "fall": "NetworkLockReductionInterval", "issued": "TotalIssuance",
-        "min": "NetworkMinLockCost", "weight": "SubnetMovingAlpha", "fresh": "NetworkRegistrationStartBlock", "dollar": "TaoUsdPrice"}
+        "min": "NetworkMinLockCost", "weight": "SubnetMovingAlpha", "fresh": "TaoInRefundDeploymentBlock", "dollar": "TaoUsdPrice"}
 
 
 def keys(chain: Chain) -> dict:
@@ -43,7 +43,7 @@ def raw(chain: Chain, k: dict) -> list:
 def record(net: subnets.Network) -> dict:
     r = lambda x, d=9: [None if np.isnan(v) else round(float(v), d) for v in x]
     whole = lambda x: [None if np.isnan(v) else int(v) for v in x]
-    return {"block": net.block, "time": int(time.time()), "id": whole(net.netuid), "name": net.name, "tao": r(net.tao), "alpha": r(net.alpha), "held": r(net.held),
+    return {"block": net.block, "time": int(time.time()), "id": whole(net.netuid), "name": net.name, "tao": r(net.tao), "alpha": r(net.alpha), "held": r(net.held), "basket": r(net.basket),
             "protocol": r(net.protocol), "quote": r(net.quote, 15), "slow": r(net.slow, 12), "born": whole(net.born), "started": whole(net.started),
             "halving": whole(net.halving), "limit": net.limit, "immunity": net.immunity, "gap": net.gap, "last": net.last_lock, "lastBlock": net.last_lock_block,
             "fall": net.lock_fall, "min": net.min_lock, "weight": net.weight, "fresh": net.fresh_from, "dollar": net.dollar}

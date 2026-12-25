@@ -36,12 +36,13 @@ class Network:
     lock_fall: int          # blocks for the price to fall by one last_lock
     min_lock: float
     weight: float           # weight of today's price in the slow price, each block
-    fresh_from: int         # subnets registered from here on also count the pool's own alpha at removal
+    fresh_from: int         # subnets registered after this block also count the pool's own alpha at removal
     netuid: np.ndarray
     name: list[str]
     tao: np.ndarray         # TAO in the pool, which is also the pot at removal
     alpha: np.ndarray       # alpha in the pool
-    held: np.ndarray        # alpha held outside the pool
+    held: np.ndarray        # alpha staked by its holders; burned alpha is not paid
+    basket: np.ndarray      # the part of it in the validators' shared funds, which is sold before a removal pays
     protocol: np.ndarray
     quote: np.ndarray       # the pool's TAO weight
     slow: np.ndarray        # the price that decides who goes
@@ -75,7 +76,8 @@ def read(chain: Chain) -> Network:
     value = lambda item: chain.value(PALLET, item)
     table = lambda item: chain.table(PALLET, item)
     default = lambda item: chain.meta.decode(chain.meta.storage[PALLET, item]["value"], Bytes(chain.meta.storage[PALLET, item]["default"]))
-    added, tao, alpha, held = table("NetworksAdded"), table("SubnetTAO"), table("SubnetAlphaIn"), table("SubnetAlphaOut")
+    added, tao, alpha = table("NetworksAdded"), table("SubnetTAO"), table("SubnetAlphaIn")
+    held, basket = table("TotalAlphaStaked"), table("SubnetBasketLiveAlpha")
     protocol, slow, born, first = table("SubnetProtocolAlpha"), table("SubnetMovingPrice"), table("NetworkRegisteredAt"), table("FirstEmissionBlockNumber")
     halving, who, pools = table("EMAPriceHalvingBlocks"), table("SubnetIdentitiesV3"), chain.table("Swap", "SwapBalancer")
     kind, usual = table("SubnetMechanism"), default("EMAPriceHalvingBlocks")
@@ -87,9 +89,9 @@ def read(chain: Chain) -> Network:
     return Network(
         block=chain.block, limit=value("SubnetLimit"), immunity=value("NetworkImmunityPeriod"), gap=value("NetworkRateLimit"),
         last_lock=value("NetworkLastLockCost") / TAO, last_lock_block=chain.value(PALLET, "LastRateLimitedBlock", bytes([2])), lock_fall=int(value("NetworkLockReductionInterval") * reward(value("TotalIssuance") / TAO)),
-        min_lock=value("NetworkMinLockCost") / TAO, weight=fixed(value("SubnetMovingAlpha")), fresh_from=value("NetworkRegistrationStartBlock"),
+        min_lock=value("NetworkMinLockCost") / TAO, weight=fixed(value("SubnetMovingAlpha")), fresh_from=value("TaoInRefundDeploymentBlock"),
         netuid=np.array(ids), name=[text((who.get(n) or {}).get("subnet_name")) or f"Subnet {n}" for n in ids],
-        tao=row(tao, TAO), alpha=row(alpha, TAO), held=row(held, TAO), protocol=row(protocol, TAO),
+        tao=row(tao, TAO), alpha=row(alpha, TAO), held=row(held, TAO), basket=row(basket, TAO), protocol=row(protocol, TAO),
         quote=np.array([pools[n]["quote"] if n in pools else 5 * 10**17 for n in ids], float) / 1e18,
         slow=np.array([fixed(slow.get(n, 0)) for n in ids]), born=row(born),
         started=np.array([first[n] - 1 if first.get(n) else np.nan for n in ids], float), halving=row(halving, empty=usual),
@@ -149,9 +151,11 @@ def needed(net: Network, i: int, blocks: float) -> tuple[float, float, float]:
 
 
 def payout(net: Network) -> np.ndarray:
-    """TAO paid for each alpha if the subnet were removed now."""
-    shares = net.held + net.protocol + np.where(net.born >= net.fresh_from, net.alpha, 0)
-    return net.tao / shares
+    """TAO paid for each alpha if the subnet were removed now, or zero where nobody holds any. The chain sells the shared funds' alpha into the pool first."""
+    alpha = net.alpha + net.basket
+    tao = net.tao * np.divide(net.alpha, alpha, out=np.ones_like(alpha), where=alpha > 0) ** ((1 - net.quote) / net.quote)
+    shares = net.held - net.basket + net.protocol + np.where(net.born > net.fresh_from, alpha, 0)
+    return np.divide(tao, shares, out=np.zeros_like(tao), where=net.held > net.basket)
 
 
 def lock_cost(net: Network, blocks: float) -> float:

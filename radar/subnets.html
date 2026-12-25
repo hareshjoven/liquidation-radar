@@ -85,7 +85,7 @@ select{min-height:44px;max-width:100%;border:0;border-radius:4px;background:var(
 
 <section class="band deep"><div class="in">
 <h2 id="payTitle"></h2><p id="payText"></p><div id="pay"></div>
-<p class="dim" style="margin-top:14px">Based on the pool and the alpha held right now. It leaves out trading fees, alpha still to be issued, price moves before a removal, and loans taken out against the subnet. It is not a reason to buy anything.</p>
+<p class="dim" style="margin-top:14px">Based on the pool, the staked alpha and the validators' shared funds right now. It leaves out trading fees, alpha still to be issued, price moves before a removal, and loans taken out against the subnet. It is not a reason to buy anything.</p>
 </div></section>
 
 <section class="band"><div class="in">
@@ -125,7 +125,7 @@ const keys=(K,top)=>{const m=new Map();for(const[name,p]of Object.entries(K.maps
 const decode=(changes,K,top,block,time)=>{const m=keys(K,top),raw={};for(const[k,v]of changes){const[name,n]=m.get(k)||[];if(name)(raw[name]||={})[n]=v}
   const id=[];for(let n=1;n<=top;n++)if(number(raw.added?.[n]))id.push(n);
   const row=(name,scale=1,none=0)=>id.map(n=>raw[name]?.[n]?number(raw[name][n])/scale:none),one=(name,none=0)=>raw[name]?.[0]?number(raw[name][0]):none;
-  return{block,time,id,name:id.map(n=>raw.who?.[n]&&words(raw.who[n])||`Subnet ${n}`),tao:row('tao',1e9),alpha:row('alpha',1e9),held:row('held',1e9),protocol:row('protocol',1e9),quote:row('quote',1e18,.5),slow:row('slow',2**32),born:row('born'),
+  return{block,time,id,name:id.map(n=>raw.who?.[n]&&words(raw.who[n])||`Subnet ${n}`),tao:row('tao',1e9),alpha:row('alpha',1e9),held:row('held',1e9),basket:row('basket',1e9),protocol:row('protocol',1e9),quote:row('quote',1e18,.5),slow:row('slow',2**32),born:row('born'),
     started:id.map(n=>raw.first?.[n]?number(raw.first[n])-1:null),halving:row('halving',1,K.halving),limit:one('limit',128),immunity:one('immunity',1296e3),gap:one('gap',7200),last:one('last')/1e9,lastBlock:one('lastBlock'),fall:Math.floor(one('fall')*.5**Math.floor(-Math.log2(1-one('issued')/21e15))),min:one('min')/1e9,
     weight:one('weight')/2**32,fresh:one('fresh'),dollar:raw.dollar?.[0]?number('0x'+raw.dollar[0].slice(2,18))/1e9:0}};
 const spot=(s,i)=>(1-s.quote[i])/s.quote[i]*s.tao[i]/s.alpha[i],safe=(s,i,b)=>s.block+b<s.born[i]+s.immunity;
@@ -140,7 +140,8 @@ const level=(s,i,b)=>{if(safe(s,i,b)||s.started[i]===null)return-1;let line=Infi
   const k=carry(s,i,b);return b?(line-k*s.slow[i])/(1-k):s.slow[i]<line?Infinity:-1};
 // The one to beat after b blocks: the lowest slow price among the others that can be removed.
 const rival=(s,i,b)=>{let best=-1,low=Infinity;for(let j=0;j<s.id.length;j++)if(j!==i&&!safe(s,j,b)){const v=ahead(s,j,b);if(v<low){low=v;best=j}}return best};
-const payout=(s,i)=>s.tao[i]/(s.held[i]+s.protocol[i]+(s.born[i]>=s.fresh?s.alpha[i]:0));
+// TAO one alpha would be paid. The chain sells the validators' shared funds into the pool first, then divides what is left.
+const payout=(s,i)=>{const f=s.basket[i],a=s.alpha[i]+f;return s.held[i]>f?s.tao[i]*(f?s.alpha[i]/a:1)**((1-s.quote[i])/s.quote[i])/(s.held[i]-f+s.protocol[i]+(s.born[i]>s.fresh?a:0)):0};
 // What selling `a` alpha brings now, after the price it moves on the way.
 const proceeds=(s,i,a)=>s.tao[i]*(1-(1+a/s.alpha[i])**(-(1-s.quote[i])/s.quote[i]));
 // BLAKE2b with a 64-byte result, for the check digits of an address.
@@ -209,7 +210,7 @@ const cost=()=>{const c=D.cost,a=c.plans[0],low=Math.min(...c.plans.map(p=>p.tot
   line('cost',c.plans.map(p=>[p.days,p.total]),{h:280,x:[c.plans[0].days,c.plans.at(-1).days],y:[10,10**Math.ceil(Math.log10(a.total))],ticks:[27,30,35,40,45,50,55,60],c:'--hot',label:'Cheapest total cost against the day of the first removal',under:'TAO in total, by the number of days until the first removal',tip:([d,v])=>`First removal after ${d} days\n${tao(v)} TAO in all`});
   $('costNote').textContent=`This assumes nobody else registers, which has not been true lately: the last registration cost ${tao(r.last)} TAO. When others register too, a removal comes sooner and the price stays higher. ${c.checked?`We checked the price rule on the last ${c.tried+c.unknown} registrations. It was exact for ${c.checked} of ${c.tried}; for the other ${c.unknown} the chain didn't store when they paid. `:''}Worked out at block ${num(c.block)}.`};
 const pay=()=>{const r=S.id.map((_,i)=>[i,payout(S,i)/spot(S,i)]).filter(([i])=>S.started[i]!==null).sort((a,b)=>b[1]-a[1]),over=r.filter(x=>x[1]>1);$('payTitle').textContent=`On paper, ${over.length} subnets are worth more removed than trading`;
-  $('payText').textContent=`When a subnet is removed, the TAO in its pool is shared out among its alpha. For ${over.length} of ${r.length} trading subnets that share is more than the market price of one alpha. The bars show the share as a percentage of the market price.`;
+  $('payText').textContent=`When a subnet is removed, its validators' shared funds are first sold into its pool, and the TAO that is left is shared out among everyone else's alpha. For ${over.length} of ${r.length} trading subnets that share is more than the market price of one alpha. The bars show the share as a percentage of the market price.`;
   const top=r.slice(0,24),W=Math.max(300,$('pay').clientWidth||900),h=24,m=Math.max(1.05,top[0][1]),L=Math.min(200,W*.38),x=v=>L+v/m*(W-L-58);
   $('pay').innerHTML=`<svg viewBox="0 0 ${W} ${top.length*h+26}" role="img" aria-label="Payout for each alpha as a share of the market price, highest 24">`+top.map(([i,v],k)=>`<text x="${L-10}" y="${k*h+16}" text-anchor="end">${esc(nice(i).slice(0,W<500?16:24))}</text><rect x="${L}" y="${k*h+3}" width="${x(v)-L}" height="${h-7}" rx="3" fill="${col(v>1?'--ink':'--cool')}"/>`).join('')+`<line x1="${x(1)}" x2="${x(1)}" y1="0" y2="${top.length*h}" stroke="${col('--hot')}" stroke-width="2" stroke-dasharray="5 5"/>`+top.map(([i,v],k)=>`<text x="${x(v)+8}" y="${k*h+16}" stroke="${col('--deep')}" stroke-width="6" paint-order="stroke">${Math.round(v*100)}%</text>`).join('')+`<text x="${x(1)}" y="${top.length*h+18}" text-anchor="middle">market price</text></svg>`};
 const past=()=>{const p=D.past;if(!p)return $('pastTitle').closest('section').remove();$('pastTitle').textContent=`The rule named the right subnet ${p.right} out of ${p.total} times`;$('pastText').textContent=p.text;

@@ -43,7 +43,7 @@ def network(s: dict, block: int) -> Network:
     none = np.zeros(len(ids))
     first = row("first", np.nan)
     net = Network(block, 128, number(s["immunity"]), 0, 0, 0, 1, 0, number(s["weight"]) / 2**32 if s["weight"] else 0.0003, 0, np.array(ids), [""] * len(ids),
-                  row("tao") / 1e9, row("alpha") / 1e9, none, none, row("quote", 5e17) / 1e18, row("slow") / 2**32, row("born"), first - 1, row("halving", 201600))
+                  row("tao") / 1e9, row("alpha") / 1e9, none, none, none, row("quote", 5e17) / 1e18, row("slow") / 2**32, row("born"), first - 1, row("halving", 201600))
     return net
 
 

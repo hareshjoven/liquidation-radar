@@ -57,7 +57,7 @@ class Page(unittest.TestCase):
         cls.page, cls.rec = json.loads(run.stdout), saved["record"]
         r, a = cls.rec, lambda x: np.array([np.nan if v is None else v for v in x], float)
         cls.net = subnets.Network(r["block"], r["limit"], r["immunity"], r["gap"], r["last"], r["lastBlock"], r["fall"], r["min"], r["weight"], r["fresh"], a(r["id"]).astype(int), r["name"],
-                                  a(r["tao"]), a(r["alpha"]), a(r["held"]), a(r["protocol"]), a(r["quote"]), a(r["slow"]), a(r["born"]), a(r["started"]), a(r["halving"]), r["dollar"])
+                                  a(r["tao"]), a(r["alpha"]), a(r["held"]), a(r["basket"]), a(r["protocol"]), a(r["quote"]), a(r["slow"]), a(r["born"]), a(r["started"]), a(r["halving"]), r["dollar"])
 
     def test_the_browser_decodes_the_chain_as_python_does(self):
         for k, v in self.rec.items():
