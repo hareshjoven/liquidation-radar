@@ -1,10 +1,11 @@
-"""What two other subnets say about each subnet token. Subnet 30's miners forecast prices; subnet 88's miners run model portfolios."""
+"""What four other subnets publish. Subnet 30's miners forecast prices and subnet 88's run model portfolios. Subnets 51 and 64 show what customers use."""
 from __future__ import annotations
 
 import hashlib
 import json
 import re
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 
 import requests
 
@@ -12,6 +13,7 @@ from .miners import rows
 from .substrate import twox
 
 RISK, BOOK = "https://api.endure.network/risk/v1/subnets", "https://api.investing88.ai/strat"
+RENTED, USED = "https://lium.io/api/public/v1/stats", "https://api.chutes.ai/invocations/usage"
 LIMIT, MANAGERS = 8_000_000, 88
 WANTED = ("twap_price", "max_drawdown")
 PART = re.compile(r"[{,]\s*'?(\d{1,5})'?\s*:\s*(\d{1,9}(?:\.\d{1,18})?(?:[eE]-?\d{1,3})?)(?=\s*[,}])")
@@ -72,6 +74,26 @@ def portfolios(book: list, seats: dict[int, str], block: int) -> dict:
     return {"count": len(ages), "sealed": sealed, "newest": round(min(ages), 1), "oldest": round(max(ages), 1), "hold": {n: [hold[n], round(share[n] / len(ages), 5)] for n in sorted(hold)}}
 
 
+def whole_days(rows: list[tuple[str, float]], today: str, cut: bool) -> dict:
+    """Average dollars a day over whole days only: never today, and not the first day either if the feed may begin partway through it."""
+    total = defaultdict(float)
+    for day, usd in rows:
+        usd = float(usd)
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d", day) or not 0 <= usd < 1e9:
+            raise ValueError("unexpected usage row; the source may have changed its layout")
+        total[day] += usd
+    days = sorted(d for d in total if d < today)[1 if cut else 0:]
+    if len(days) < 5:
+        raise ValueError("too few whole days of usage")
+    return {"from": days[0], "to": days[-1], "days": len(days), "usd": round(sum(total[d] for d in days) / len(days))}
+
+
+def customers(rented: dict, used: list, today: str) -> dict:
+    """Subnet 51 publishes what renters were billed. Subnet 64 publishes usage at list prices, with free use counted as if it were paid."""
+    return {"51": whole_days([(d["day"], d["gmv_usd"]) for d in rented["throughput"]["daily"]], today, False),
+            "64": whole_days([(u["date"], u["usd_amount"]) for u in used], today, True)}
+
+
 def read(block: int) -> dict:
-    book = get(BOOK)
-    return {"risk": forecasts(get(RISK)), "managers": portfolios(json.loads(book) if isinstance(book, str) else book, seated(), block)}
+    book, today = get(BOOK), datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return {"customers": customers(get(RENTED), get(USED), today), "risk": forecasts(get(RISK)), "managers": portfolios(json.loads(book) if isinstance(book, str) else book, seated(), block)}

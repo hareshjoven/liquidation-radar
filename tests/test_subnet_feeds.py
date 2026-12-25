@@ -30,6 +30,21 @@ class Feeds(unittest.TestCase):
         feed = {"payload": {"as_of": "2026-12-24", "subnets": [{"netuid": 3, "tier": "A", "consensus": [one, one | {"output": "liquidity_depth"}]}]}}
         self.assertEqual(feeds.forecasts(feed)["subnets"][0]["consensus"], [{k: one[k] for k in ("output", "horizon_seconds", "median", "n_submitters")}])
 
+    def test_only_whole_days_of_customer_use_are_averaged(self):
+        rented = {"throughput": {"daily": [{"day": f"2026-12-{d:02}", "gmv_usd": 100.0 * d} for d in range(1, 8)]}}
+        used = [{"date": f"2026-12-{d:02}", "usd_amount": 5.0} for d in range(1, 8) for _ in range(2)]
+        got = feeds.customers(rented, used, "2026-12-07")
+        self.assertEqual(got["51"], {"from": "2026-12-01", "to": "2026-12-06", "days": 6, "usd": 350})
+        self.assertEqual(got["64"], {"from": "2026-12-02", "to": "2026-12-06", "days": 5, "usd": 10})
+
+    def test_odd_customer_figures_are_refused(self):
+        good = [(f"2026-12-{d:02}", 1.0) for d in range(1, 8)]
+        for bad in (("yesterday", 1.0), ("2026-12-03", -1.0), ("2026-12-03", float("nan"))):
+            with self.assertRaises(ValueError):
+                feeds.whole_days(good + [bad], "2026-12-08", False)
+        with self.assertRaises(ValueError):
+            feeds.whole_days(good, "2026-12-04", False)
+
 
 if __name__ == "__main__":
     unittest.main()

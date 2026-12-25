@@ -69,27 +69,36 @@ select{min-height:44px;max-width:100%;border:0;border-radius:4px;background:var(
 <h3 style="margin-top:40px" id="frontTitle"></h3><p class="dim" id="frontText"></p><div id="front"></div>
 </div></section>
 
-<section class="band deep"><div class="in">
+<section class="band deep" id="buyers"><div class="in">
+<h2>Who pays for the work: customers, or new tokens?</h2><p id="buyText"></p>
+<div class="split" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+<div><div class="big" id="buy51"></div><p id="say51"></p><div id="bar51"></div></div>
+<div><div class="big" id="buy64"></div><p id="say64"></p><div id="bar64"></div></div>
+</div>
+<p class="dim" style="margin-top:18px">Each subnet publishes its own usage and we can't check it from outside. Selling a day's new tokens would push the price down, so they would bring in less than shown. None of this changes the order above: the chain looks only at the price.</p>
+</div></section>
+
+<section class="band"><div class="in">
 <h2 id="costTitle"></h2><p id="costText"></p><div id="cost"></div>
 <p class="dim" style="margin-top:14px" id="costNote"></p>
 </div></section>
 
-<section class="band"><div class="in">
+<section class="band deep"><div class="in">
 <h2 id="payTitle"></h2><p id="payText"></p><div id="pay"></div>
 <p class="dim" style="margin-top:14px">Based on the pool and the alpha held right now. It leaves out trading fees, alpha still to be issued, price moves before a removal, and loans taken out against the subnet. It is not a reason to buy anything.</p>
 </div></section>
 
-<section class="band deep"><div class="in">
+<section class="band"><div class="in">
 <h2 id="pastTitle"></h2><p id="pastText"></p><div class="wide" id="past"></div>
 </div></section>
 
-<section class="band" id="sealed"><div class="in">
+<section class="band deep" id="sealed"><div class="in">
 <h2 id="sealTitle"></h2><p id="sealText"></p>
 <div class="seals" id="seals"></div>
 <p class="dim" style="margin-top:18px" id="sealNote"></p>
 </div></section>
 
-<section class="band deep"><div class="in">
+<section class="band"><div class="in">
 <h2>What this can't tell you</h2>
 <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
 <div><h3>Prices will move</h3><p class="dim">The slider holds every market price where it is now. Real prices won't stay there.</p></div>
@@ -219,6 +228,14 @@ const views=()=>{const F=D.feeds;if(!F)return $('views')?.remove();const M=F.man
 const front=()=>{const F=D.feeds;if(!F)return;const M=F.managers,q=queue(S,0).slice(0,12),n=i=>M.hold[S.id[i]]?.[0]||0,any=q.filter(i=>n(i)>0).length,W=Math.max(300,$('front').clientWidth||900),h=26,m=Math.max(4,...q.map(n)),L=Math.min(210,W*.42),x=v=>L+v/m*(W-L-44);
   $('frontTitle').textContent=`${any===q.length?'All '+any:any+' of the '+q.length} subnets nearest the exit are still in somebody\'s portfolio`;$('frontText').textContent=`How many of the ${M.count} managers held each one, first in line at the top.`;
   $('front').innerHTML=`<svg viewBox="0 0 ${W} ${q.length*h}" role="img" aria-label="Managers holding each of the first ${q.length} subnets in line">`+q.map((i,k)=>`<text x="${L-10}" y="${k*h+17}" text-anchor="end">${esc(nice(i).slice(0,W<500?16:24))}</text><rect x="${L}" y="${k*h+4}" width="${Math.max(x(n(i))-L,2)}" height="${h-8}" rx="3" fill="${col('--cool')}"/><text x="${x(n(i))+8}" y="${k*h+17}">${n(i)}</text>`).join('')+'</svg>'};
+// What customers use on subnets 51 and 64, next to the market value of the new tokens each is given.
+const buyers=()=>{const C=D.feeds?.customers;if(!C||!S.dollar)return $('buyers')?.remove();const fresh=7200,usd=v=>v>=1e6?`$${(v/1e6).toFixed(1)}M`:v>=1e4?`$${Math.round(v/1e3)}K`:`$${num(v)}`,on=d=>date(Date.parse(d)/1e3,{day:'numeric',month:'long'}),span=c=>`${on(c.from)} to ${on(c.to)}`;
+  $('buyText').textContent=`The chain creates up to ${num(fresh)} new tokens a day for each running subnet and hands them to the people doing its work. Two subnets that sell computing power also publish what customers use, so the two can be set side by side.`;
+  for(const n of[51,64]){const c=C[n],i=S.id.indexOf(n);if(!c||i<0||S.started[i]===null){for(const k of['buy','say','bar'])$(k+n).textContent='';continue}const made=fresh*spot(S,i)*S.dollar,part=c.usd/made*100;
+    $('buy'+n).textContent=`${part<10?part.toFixed(1):Math.round(part)}%`;
+    $('say'+n).textContent=n===51?`is what renters were billed on ${nice(i)} as a share of the value of its new tokens: ${usd(c.usd)} a day, against ${usd(made)}. The billing is a ${c.days}-day average, ${span(c)}.`:`is the same share for ${nice(i)}: ${usd(c.usd)} of use a day, against ${usd(made)}. Its figure is at list prices and counts free use as if it were paid, so real income is lower. It is a ${c.days}-day average, ${span(c)}.`;
+    const W=Math.max(280,$('bar'+n).clientWidth||420),m=Math.max(c.usd,made),x=v=>Math.max(v/m*(W-4),2);
+    $('bar'+n).innerHTML=`<svg viewBox="0 0 ${W} 84" role="img" aria-label="Customers ${usd(c.usd)} a day, new tokens ${usd(made)} a day">`+[[c.usd,n===51?'Billed to customers':'Use at list prices','--ink'],[made,'New tokens at the market price','--cool']].map(([v,t,k],j)=>`<rect x="0" y="${j*42+4}" width="${x(v)}" height="16" rx="3" fill="${col(k)}"/><text x="0" y="${j*42+36}">${t}, ${usd(v)} a day</text>`).join('')+'</svg>'}};
 // A wallet's stakes, set against the queue. Selling and removal are both worked out on the pools as they are now.
 const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 const wallet=()=>{$('mineKey').hidden=!mine;if(!mine)return;const q=queue(S,0),r=[...mine].filter(([n])=>S.id.includes(n)).map(([n,a])=>{const i=S.id.indexOf(n),k=q.indexOf(i);return{i,a,k:k<0?Infinity:k+1,sell:S.started[i]===null?0:proceeds(S,i,a),paid:a*payout(S,i)}}).sort((x,y)=>x.k-y.k||y.sell-x.sell),near=r.filter(x=>x.k<=20),sum=(l,f)=>l.reduce((t,x)=>t+x[f],0),small=v=>v<.005?'under 0.01':tao(v),root=mine.get(0);
@@ -232,7 +249,7 @@ const listen=async()=>{if(!D.feeds)return;try{const p=(await(await fetch(D.risk,
 const table=()=>{const q=queue(S,0),rest=S.id.map((_,i)=>i).filter(i=>!q.includes(i)).sort((a,b)=>S.born[a]-S.born[b]);$('all').innerHTML=`<table><thead><tr><th>Place</th><th class="l">Subnet</th><th>Slow price</th><th>Market price</th><th>TAO in pool</th><th>Selling to be first in 7 days</th><th>Protected until</th></tr></thead><tbody>${[...q,...rest].map((i,k)=>{const n=needed(S,i,7*DAY),e=S.born[i]+S.immunity-S.block;return`<tr><td>${k<q.length?k+1:'–'}</td><td class="l">${esc(nice(i))} (${S.id[i]})</td><td>${S.started[i]===null?0:coin(S.slow[i])}</td><td>${S.started[i]===null?'–':coin(spot(S,i))}</td><td>${tao(S.tao[i])}</td><td>${n===Infinity?'–':tao(n)}</td><td>${e>0?date(when(e)):'–'}</td></tr>`}).join('')}</tbody></table>`};
 const fill=()=>{const keep=S.id[chosen];$('pick').replaceChildren(...S.id.map((n,i)=>[S.name[i],n]).sort((a,b)=>a[0].localeCompare(b[0])).map(([t,n])=>{const o=document.createElement('option');o.value=n;o.textContent=`${t} (${n})`;return o}));$('pick').value=keep};
 const status=t=>{$('state').textContent=t||(live?`Live. Bittensor block ${num(S.block)}, read by your browser at ${new Date(S.time*1e3).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:`Saved reading from ${date(S.time)}, block ${num(S.block)}`)};
-const show_all=keep=>{const id=keep||S.id[queue(S,0)[1]];chosen=Math.max(0,S.id.indexOf(id));size();scale();shown=shown.length===S.id.length?shown:[];fill();tell();settle();pick(chosen);pay();front();wallet();status();if($('all').closest('details').open)table();
+const show_all=keep=>{const id=keep||S.id[queue(S,0)[1]];chosen=Math.max(0,S.id.indexOf(id));size();scale();shown=shown.length===S.id.length?shown:[];fill();tell();settle();pick(chosen);pay();front();buyers();wallet();status();if($('all').closest('details').open)table();
   $('proof').textContent=`Every number comes from Bittensor's own storage at block ${num(S.block)}. Your browser asks the public endpoints ${D.urls.map(u=>new URL(u).hostname).join(' and ')} directly; nothing passes through a server of ours. The rules are the chain's own: get_network_to_prune, moving_price_step and get_network_lock_cost.`};
 
 const ask=async(url,method,params)=>{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:1,jsonrpc:'2.0',method,params}),signal:AbortSignal.timeout(25000)}),j=await r.json();if(j.error)throw Error(j.error.message);return j.result};
@@ -263,7 +280,7 @@ if(navigator.clipboard&&location.protocol!=='file:'){$('copy').hidden=false;$('c
 $('all').closest('details').ontoggle=e=>e.target.open&&table();
 let run=0;const stop=()=>{cancelAnimationFrame(run);run=0;$('play').textContent='Play'};$('day').oninput=e=>{stop();set(+e.target.value)};
 $('play').onclick=()=>{if(run)return stop();if(day>=60)set(0);$('play').textContent='Pause';let t0=0,d0=day,last=-1;const go=t=>{t0||=t;const d=Math.min(60,d0+(t-t0)/1e3*6);if(d-last>=.24||d===60){last=d;set(Math.round(d*4)/4)}d<60?run=requestAnimationFrame(go):stop()};run=requestAnimationFrame(go)};
-let w=innerWidth;addEventListener('resize',()=>{if(innerWidth===w)return;w=innerWidth;size();settle();pick(chosen);cost();pay();front()});document.fonts?.ready.then(draw);
+let w=innerWidth;addEventListener('resize',()=>{if(innerWidth===w)return;w=innerWidth;size();settle();pick(chosen);cost();pay();front();buyers()});document.fonts?.ready.then(draw);
 const timer=()=>{if(!document.hidden&&Date.now()-stamp>3e5)refresh()};if(!new URLSearchParams(location.search).has('saved')){refresh();setInterval(timer,3e4);document.addEventListener('visibilitychange',timer)}
 </script>
 </body></html>

@@ -53,6 +53,9 @@ gets its number and most pay about 20 blocks before that. The formula didn't cha
 - **Subnet 88 (Investing)** publishes its miners' model portfolios about ten days late. The page counts how many of them hold each subnet, and how many
   hold the ones nearest the exit. Only managers who still have a place are counted, each by their newest readable portfolio. The feed can't be read
   from a browser, so this part is as old as the page's saved reading.
+- **Subnets 51 (lium.io) and 64 (Chutes)** sell computing power and publish what customers use. The page sets that beside the market value of the new
+  tokens each subnet is given. Lium's figure is what renters were billed. Chutes' is usage at list prices, with free use counted as if it were paid.
+  Both are the subnets' own numbers and we can't check them. We average whole days only and save them with the page, to keep it light on phones.
 
 ## Ethereum: break the market
 
@@ -119,7 +122,7 @@ from the page itself (needs Edge or Chrome, and ffmpeg).
 | `radar/evidence.py`, `evidence/` | The forecast logs, the exact code writing them, and a check that neither was changed |
 | `radar/timelock.py`, `radar/opener.js` | Opens drand-sealed files, in Python and in the browser |
 | `radar/miners.py`, `radar/miners_score.py` | The hourly log of subnet 123's forecasts and its one-time test |
-| `radar/subnet_feeds.py` | Subnet 30's forecasts and subnet 88's portfolios |
+| `radar/subnet_feeds.py` | Subnet 30's forecasts, subnet 88's portfolios, and customer use on subnets 51 and 64 |
 | `radar/subnet_history.py`, `radar/subnet_backtest.py` | Checks against past removals |
 | `radar/aave_v3.py`, `radar/comet.py`, `radar/book.py` | The borrower census |
 | `radar/pools.py`, `radar/forecast.py`, `radar/prob.py` | Prices from on-chain pools, 4,000 simulated paths, odds per position |
