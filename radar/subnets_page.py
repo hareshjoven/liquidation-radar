@@ -72,6 +72,20 @@ def past() -> dict | None:
     return out
 
 
+def paid() -> dict | None:
+    """What removed subnets really paid, and how often the page's payout rule had it right. Nothing until the whole check has run."""
+    path = ROOT / "payouts.json"
+    if not path.exists():
+        return None
+    saved = json.loads(path.read_text())
+    ahead, second = saved["summary"]["second"]["ahead"], saved["summary"]["second"]
+    dots = [[r["netuid"], round(r["real"]["paid"] / r["real"]["alpha"] / r["price"]["7"], 4)] for r in saved["rows"] if r["price"]["7"] and r["real"]["alpha"]]
+    text = (f"We rebuilt the payments of past removals from the chain. The payout rule above, read one block before each removal, was within 0.1% of what holders got in "
+            f"{ahead['right']} of {second['removals']} cases. " + ("That passes the test we wrote down before running it. " if ahead["passes"] else "That fails the test we wrote down before running it, which asked for 95%. ")
+            + "Each dot is one removed subnet: what one alpha was paid, against its price a week before. Many of them were removed under older rules, so this is a record and not a forecast.")
+    return {"text": text, "dots": dots}
+
+
 def sealed(count: int = 6) -> dict | None:
     """A few of the latest sealed forecasts, spread over their opening times. Only distinct, valid ones among those already open."""
     files = sorted(miners.HOME.glob("*.json.gz"))
@@ -117,7 +131,7 @@ def build(saved: bool = False) -> None:
         data["cost"] |= {k: v for k, v in json.loads(checked.read_text()).items() if k in ("checked", "tried", "unknown")}
     page = (HERE / "subnets.html").read_text(encoding="utf8")
     style = re.search(r"<style>(.*?)</style>", (HERE / "dashboard.html").read_text(encoding="utf8"), re.S)[1]
-    text = json.dumps(data | {"past": past(), "sealed": sealed(), "beacon": miners.DRAND, "risk": subnet_feeds.RISK}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    text = json.dumps(data | {"past": past(), "paid": paid(), "sealed": sealed(), "beacon": miners.DRAND, "risk": subnet_feeds.RISK}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     OUT.write_text(page.replace("/*STYLE*/", style.strip()).replace("/*OPENER*/", (HERE / "opener.js").read_text(encoding="utf8")).replace("/*DATA*/", text), encoding="utf8", newline="\n")
     print(f"{OUT}: {OUT.stat().st_size / 1024:.0f} KB at block {data['record']['block']:,}")
 

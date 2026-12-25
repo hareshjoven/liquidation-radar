@@ -1,7 +1,10 @@
+import json
 import unittest
 from unittest import mock
 
-from radar import payout_check as pc
+import numpy as np
+
+from radar import payout_check as pc, payout_report
 
 
 def removal(paid=0.8, basket=0.0, kept=1000.0, n=5):
@@ -69,3 +72,32 @@ class Rules(unittest.TestCase):
         r = removal()
         r["real"] |= {"alpha": 0, "paid": 0, "top": []}
         self.assertEqual((pc.third(r), pc.second(r)["total"]), (float("inf"), float("inf")))
+
+
+class TestReport(unittest.TestCase):
+    """Made-up removals: the report and the page must say pass or fail as the numbers do."""
+
+    def rows(self, wrong):
+        rng, out = np.random.default_rng(4), []
+        for k in range(40):
+            early = {"tao": 1e12 * rng.uniform(1, 9), "alpha": 1e15 * rng.uniform(1, 3), "protocol": 1e14, "quote": rng.uniform(.4, .6), "born": k % 2, "newer": 0, "more": [0, 0, 0]}
+            basket, staked = (k % 3) * 2e4, rng.uniform(5e5, 2e6)
+            rate = pc.ahead(early, basket, staked + basket)
+            alpha, paid = staked * .9, staked * .9 * rate * (1.01 if k < wrong else 1)
+            out.append({"netuid": k + 1, "removed": 9_000_000 + k, "paid_until": 9_000_009 + k, "early": early, "pool": {"held": staked * 1.4e9}, "rate": rate, "said": paid, "total": paid,
+                        "top": [{"said": 1, "paid": 1}], "price": {"0": rate, "1": rate, "7": rate * (.5 + k / 40), "30": None if k < 5 else rate},
+                        "real": {"kept": staked + basket, "staked": staked, "basket": basket, "rate": rate, "paid": paid, "alpha": alpha, "top": [[1, rate]]}})
+        return out
+
+    def test_it_says_pass_or_fail_as_the_numbers_do(self):
+        for wrong, says in ((2, "Passed"), (3, "Failed")):
+            rows = self.rows(wrong)
+            saved = {"summary": {"asked": 41, "first": pc.summary(rows), "second": pc.score(rows)}, "rows": rows}
+            text = payout_report.report(json.loads(json.dumps(saved)))
+            line = next(x for x in text.splitlines() if x.startswith("| Third"))
+            self.assertIn(f"{40 - wrong} of 40", line)
+            self.assertIn(says, line)
+            self.assertIn("40 of 41 removals could be read", text)
+            self.assertEqual(sum(x.count("| 0.9901% |") for x in text.split("Where the third")[1].split("##")[0].splitlines()), wrong)
+            self.assertIn(f"| 7 days before | 40 | {np.median([r['real']['paid'] / r['real']['alpha'] / r['price']['7'] for r in rows]):.0%} |", text)
+            self.assertIn("| 30 days before | 35 |", text)
