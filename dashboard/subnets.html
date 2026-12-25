@@ -108,7 +108,7 @@ select{min-height:44px;max-width:100%;border:0;border-radius:4px;background:var(
 <section class="band" id="one"><div class="in">
 <h2>How much selling would put it next in line?</h2>
 <p class="dim">Pick any subnet here, or click its dot above. Useful to holders and owners: it shows how thin the safety margin is.</p>
-<select id="pick" aria-label="Subnet"></select>
+<div class="look" style="margin:0"><select id="pick" aria-label="Subnet"></select><button type="button" id="copy" hidden>Copy a link to this subnet</button></div>
 <div class="hero turn" style="margin-top:20px;align-items:start">
 <div><div class="big" id="need"></div><p class="lead" id="needText"></p><div id="curve" style="margin-top:22px"></div></div>
 <div><dl class="facts" id="facts" style="grid-template-columns:1fr 1fr"></dl></div>
@@ -209,7 +209,7 @@ const stakes=raw=>{const b=raw.slice(2).match(/../g).map(h=>parseInt(h,16)),out=
   for(let n=compact();n>0;n--){at+=64;const id=compact(),a=compact();for(let k=0;k<4;k++)compact();at++;if(a)out.set(id,(out.get(id)||0)+a/1e9)}if(at!==b.length)throw Error('unexpected stake format');return out};
 const lock=(s,b)=>Math.max(2*s.last-s.last/s.fall*(s.block+b-s.lastBlock),s.min),soonest=s=>Math.max(s.lastBlock+s.gap-s.block,0)+Math.max(s.limit-s.id.length,0)*s.gap;
 //</math>
-let mine=null,S=D.record,live=false,day=0,chosen=0,order=[],shown=[],goal=[],raf=0;
+let kept=0,mine=null,S=D.record,live=false,day=0,chosen=0,order=[],shown=[],goal=[],raf=0;
 const nice=i=>S.name[i],when=b=>S.time+b*12,H={};
 const pace=()=>{const b=[...S.born].sort((x,y)=>y-x).slice(0,16);return(b[0]-b[15])/15};
 
@@ -246,6 +246,8 @@ const pick=(i,go)=>{chosen=i;$('pick').value=S.id[i];const ends_=S.id.map((_,j)=
   const f=[['Place in line today',rank?`${rank} of ${q.length}`:'Protected'],['Protection',ends>0?'until '+date(when(ends),{day:'numeric',month:'short'}):'ended'],['Slow price',S.started[i]===null?'0':coin(S.slow[i])],['Market price',S.started[i]===null?'none':coin(p)],['TAO in its pool',tao(S.tao[i])],['Paid per alpha if removed now',coin(pay)]];
   const jump=ends_.map(d=>[d,rival(S,i,d*DAY+2)]).filter(([d])=>needed(S,i,d*DAY-2)<Infinity);f.jump=jump.length?` The jump after ${Math.round(jump[0][0])} days is where ${nice(jump[0][1])} loses its protection and becomes the one to beat.`:'';
   $('facts').innerHTML=f.map(([a,v])=>`<div><dt>${a}</dt><dd>${esc(v)}</dd></div>`).join('');curve(b,f.jump);draw();views();if(go)$('one').scrollIntoView({behavior:calm.matches?'auto':'smooth'})};
+// A subnet somebody chose stays chosen, and its number goes in the page's address so it can be shared.
+const choose=(i,go)=>{kept=S.id[i];try{history.replaceState(null,'','#'+kept)}catch{}pick(i,go)},asked=()=>S.id.indexOf(+location.hash.slice(1));
 const line=(box,pts,o)=>{const W=Math.max(300,$(box).clientWidth||640),T=o.h||230,L=66,R=W-16,B=T-34,x0=o.x[0],x1=o.x[1],lo=Math.log10(o.y[0]),hi=Math.log10(o.y[1]),px=o.log?d=>L+Math.log(d/x0)/Math.log(x1/x0)*(R-L):d=>L+(d-x0)/(x1-x0)*(R-L),py=v=>B-(Math.log10(Math.max(v,o.y[0]))-lo)/(hi-lo)*(B-12);
   let h='';for(let e=Math.ceil(lo-1e-9);e<=hi+1e-9;e++)if((e-Math.ceil(lo))%Math.max(1,Math.round((hi-lo)/4))===0)h+=`<line x1="${L}" x2="${R}" y1="${py(10**e)}" y2="${py(10**e)}" stroke="${col('--line')}"/><text x="${L-8}" y="${py(10**e)+5}" text-anchor="end">${e<0?10**e:tao(10**e)}</text>`;
   for(const d of o.ticks)h+=`<text x="${px(d)}" y="${T-8}" text-anchor="middle">${d}</text>`;
@@ -297,7 +299,7 @@ const show_all=keep=>{const id=keep||S.id[queue(S,0)[1]];chosen=Math.max(0,S.id.
 const ask=async(url,method,params)=>{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:1,jsonrpc:'2.0',method,params}),signal:AbortSignal.timeout(25000)}),j=await r.json();if(j.error)throw Error(j.error.message);return j.result};
 const read=async()=>{for(const url of D.urls)try{const head=await ask(url,'chain_getFinalizedHead',[]),h=await ask(url,'chain_getHeader',[head]),ks=[...keys(D.keys,D.top).keys()],r=await ask(url,'state_queryStorageAt',[ks,head]);
     const s=decode(r[0].changes,D.keys,D.top,parseInt(h.number,16),Math.floor(Date.now()/1e3));if(s.id.length<50)throw Error('too few subnets');return s}catch(e){console.warn(url,e.message)}return null};
-let busy=false,stamp=0;const refresh=async()=>{if(busy)return;busy=true;status('Reading Bittensor…');const s=await read(),id=S.id[chosen],moved=chosen!==queue(S,0)[1];if(s){S=s;live=true;stamp=Date.now();show_all(moved?id:0)}else status(`Couldn't reach Bittensor. Showing the ${live?'last':'saved'} reading, block ${num(S.block)}`);busy=false};
+let busy=false,stamp=0;const refresh=async()=>{if(busy)return;busy=true;status('Reading Bittensor…');const s=await read();if(s){S=s;live=true;stamp=Date.now();show_all(kept)}else status(`Couldn't reach Bittensor. Showing the ${live?'last':'saved'} reading, block ${num(S.block)}`);busy=false};
 
 // Opens drand-locked envelopes in the browser. Same maths as radar/timelock.py.
 const opener=(()=>{
@@ -358,10 +360,12 @@ const seals=()=>{const Q=D.sealed;if(!Q)return $('sealed').remove();const names=
       catch(x){s.textContent='This one could not be opened: '+(x.name==='TimeoutError'||x instanceof TypeError?'the key service did not answer.':'the seal is broken.')}finally{b.disabled=false}};
     box.append(h,c,s,b);$('seals').append(box)});
   let id=0;new IntersectionObserver(([v])=>{clearInterval(id);if(v.isIntersecting)id=setInterval(()=>Q.list.forEach(e=>e.tick?.()),1e3)}).observe($('seals'))};
-show_all();cost();past();seals();listen();$('look').onsubmit=seek;$('sample').onclick=sample;
+kept=S.id[asked()]||0;show_all(kept);if(kept)$('one').scrollIntoView();cost();past();seals();listen();$('look').onsubmit=seek;$('sample').onclick=sample;
 cv.onpointermove=e=>{const r=cv.getBoundingClientRect(),c=Math.floor((e.clientX-r.left-H.left)/((H.w-H.left-6)/order.length)),i=order[c];if(i===undefined)return hide();show(e,`${nice(i)} (${S.id[i]})\nSlow price ${S.started[i]===null?0:coin(ahead(S,i,day*DAY))}\n${S.started[i]===null?'Not started':'Market price '+coin(spot(S,i))}`)};cv.onpointerleave=hide;
-cv.onclick=e=>{const r=cv.getBoundingClientRect(),c=Math.floor((e.clientX-r.left-H.left)/((H.w-H.left-6)/order.length));if(order[c]!==undefined){hide();pick(order[c],true)}};
-$('pick').onchange=e=>pick(S.id.indexOf(+e.target.value));$('all').closest('details').ontoggle=e=>e.target.open&&table();
+cv.onclick=e=>{const r=cv.getBoundingClientRect(),c=Math.floor((e.clientX-r.left-H.left)/((H.w-H.left-6)/order.length));if(order[c]!==undefined){hide();choose(order[c],true)}};
+$('pick').onchange=e=>choose(S.id.indexOf(+e.target.value));addEventListener('hashchange',()=>{const i=asked();if(i>=0)choose(i,true)});
+if(navigator.clipboard&&location.protocol!=='file:'){$('copy').hidden=false;$('copy').onclick=async()=>{const u=new URL(location.href);u.hash=S.id[chosen];try{await navigator.clipboard.writeText(u.href);$('copy').textContent='Link copied'}catch{$('copy').textContent=u.href}setTimeout(()=>$('copy').textContent='Copy a link to this subnet',2500)}}
+$('all').closest('details').ontoggle=e=>e.target.open&&table();
 let run=0;const stop=()=>{cancelAnimationFrame(run);run=0;$('play').textContent='Play'};$('day').oninput=e=>{stop();set(+e.target.value)};
 $('play').onclick=()=>{if(run)return stop();if(day>=60)set(0);$('play').textContent='Pause';let t0=0,d0=day,last=-1;const go=t=>{t0||=t;const d=Math.min(60,d0+(t-t0)/1e3*6);if(d-last>=.24||d===60){last=d;set(Math.round(d*4)/4)}d<60?run=requestAnimationFrame(go):stop()};run=requestAnimationFrame(go)};
 let w=innerWidth;addEventListener('resize',()=>{if(innerWidth===w)return;w=innerWidth;size();settle();pick(chosen);cost();pay();front()});document.fonts?.ready.then(draw);

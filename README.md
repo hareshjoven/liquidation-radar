@@ -28,6 +28,8 @@ Other tools list the subnets most at risk today. This page adds what we could no
 removal would pay instead. An address is public, so there is nothing to connect or sign. Your browser sends it to the chain's public endpoint and
 nowhere else. We checked the chain's stake list against its raw storage on one account with four stakes, and it matched to within one part in a billion.
 
+Every subnet has its own link: add its number to the address, as in `subnets.html#64`.
+
 All 160 places are read in one request of about 1,700 storage keys. The page starts from a saved reading, so it still works if the endpoint is down.
 
 **The check against the past.** We walked back through every subnet number that changed hands since block 6,573,966. Of 83 registrations, 68 pushed a
