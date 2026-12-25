@@ -7,7 +7,7 @@ chain, so read them off the page on the day.
 | --- | --- | --- |
 | 0:00 | Top of the page, live line showing the block number | "Bittensor has 160 places for subnets, and [143] are taken. Once they fill up, every new subnet pushes an old one out. This page shows who." |
 | 0:12 | Point at the big name and the yellow dot | "Today it's [Nepher Robotics]. These numbers aren't from a server. My browser just read them from the chain, through subnet 19." |
-| 0:25 | Press Play and let the slider run to 60 days | "Now I run the chain's own formula forward. Watch the name change as newcomers lose their protection." |
+| 0:25 | Press Play and let the slider run to 60 days | "Now I run the chain's own formula forward, as if prices stayed put. Watch the name change as newcomers lose their protection. It's a what-if: tested on the past, it did no better than today's order." |
 | 0:45 | Scroll to the margin tool, showing [Ralph] | "How safe is one subnet? This is how much selling would put it first in line. For [Ralph], about [5] TAO for the next few days, then [275] once another subnet becomes the one to beat." |
 | 1:05 | Pick iota, scroll to the two other subnets | "Two more subnets have an opinion. [24 of 44] model portfolios on subnet 88 hold it. Miners on subnet 30 expect a worst fall of about [19] percent this month." |
 | 1:22 | The cost curve | "What would it cost to force the first removal? In a hurry, about [29,000] TAO. If you wait [37] days and nobody else registers, about [18]." |

@@ -11,7 +11,7 @@ from .rpc import ROOT
 HERE = Path(__file__).resolve().parent.parent
 OUT = HERE / "evidence"
 LOGS = {"first-log": ("v1", "forward/ledger.jsonl"), "second-log": ("v3", "forward_pools/ledger.jsonl"), "miners": ("miners", "miners/log.jsonl")}
-PAST = {"handovers.json": "handovers.json", "prices.json": "lock.json", "prices-first-check.json": "lock-first-check.json"}
+PAST = {"handovers.json": "handovers.json", "prices.json": "lock.json", "prices-first-check.json": "lock-first-check.json", "backtest.json": "backtest.json"}
 sha = lambda data: hashlib.sha256(data).hexdigest()
 
 

@@ -65,8 +65,10 @@ def past() -> dict | None:
         score = json.loads(test.read_text())["score"]
         out["score"] = [{"days": int(d)} | s for d, s in score.items()]
         good = [d for d, s in score.items() if s["pass"]]
-        out["text"] += (" Knowing days ahead is harder. The table asks the same question earlier, with today's order and with our projection, which holds market prices still. "
-                        + (f"The projection passed its test at {', '.join(good)} days." if good else "The projection did not beat simply reading today's order."))
+        near, far = score["7"], score["30"]
+        out["text"] += (f" Knowing days ahead is harder. A week before, {near['today']['five']} of {near['cases']} were already among the five lowest. A month before, only {far['today']['five']} were. "
+                        "We also tried carrying each slow price forward, with market prices held still. "
+                        + (f"That passed its test at {', '.join(good)} days." if good else "It did not beat simply reading today's order, so this page leads with today's order."))
     return out
 
 

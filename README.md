@@ -16,7 +16,8 @@ longer protected as a newcomer. Holders of that subnet's token are paid out from
 
 Other tools list the subnets most at risk today. This page adds what we could not find elsewhere:
 
-- **A time slider.** It runs the chain's own slow-price formula forward up to 60 days, subnet by subnet, and shows who would be first on each date.
+- **A time slider.** It runs the chain's own slow-price formula forward up to 60 days, subnet by subnet, and shows who would be first on
+  each date if market prices held. It is a what-if, not a forecast: on past removals it did no better than today's order.
 - **The margin in TAO.** For any subnet: how much selling, held down for how many days, would put it first in line.
 - **The payout against the price.** What each token would be paid if its subnet were removed now, next to what it trades for.
 - **The earliest possible date, and what it would cost.** The cheapest way to fill the free places and trigger the first removal, solved by working
@@ -71,7 +72,7 @@ We wrote the tests down before seeing the results, and we publish them either wa
 | Subnet 123's sealed forecasts improve on ours | **Running.** Scored once, after 17 January 2027. [Rules](docs/MINERS_TEST.md) |
 | The removal rule names the right subnet one block before | **Held.** 68 of 68 past removals |
 | The registration price formula is exact | **Held.** 36 of 36 that can be checked; 4 can't |
-| Our projection names it 7 to 30 days before, better than today's order | **Running.** [Rules](docs/SUBNET_BACKTEST.md) |
+| Carrying slow prices forward names it 7 to 30 days before, better than today's order | **No.** 23 of 68 against 22 a week before, and no clear lead at any distance. The page leads with today's order. [Result](docs/SUBNET_BACKTEST_RESULT.md) |
 
 ## Run it
 

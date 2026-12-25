@@ -30,6 +30,21 @@ class Evidence(unittest.TestCase):
         known = [r for r in prices["rows"] if r["said"]]
         self.assertEqual((len(known), sum(r["said"] == r["paid"] for r in known), prices["unknown"]), (36, 36, 4))
 
+    def test_the_projection_scores_follow_from_its_cases(self):
+        saved = json.loads((evidence.OUT / "subnets" / "backtest.json").read_text())
+        for days, score in saved["score"].items():
+            rows = [r for r in saved["cases"] if r["days"] == int(days)]
+            self.assertEqual((len(rows), score["cases"], score["pass"]), (68, 68, False))
+            for who in ("today", "projected"):
+                places = [r[who] for r in rows]
+                self.assertEqual((sum(x == 1 for x in places), sum(x <= 5 for x in places)), (score[who]["first"], score[who]["five"]))
+                self.assertAlmostEqual(sum(places) / 68, score[who]["mean"])
+        said = (evidence.HERE / "docs" / "SUBNET_BACKTEST_RESULT.md").read_text(encoding="utf8")
+        for days, s in saved["score"].items():
+            t, q = s["today"], s["projected"]
+            row = f"| {days} days | {t['first']} | {q['first']} | {t['five']} | {q['five']} | {t['mean']:.1f} | {q['mean']:.1f} | {s['gap'][0]:.2f} to {s['gap'][1]:+.2f} |"
+            self.assertIn(row, said)
+
     def test_an_edited_entry_is_caught(self):
         real = evidence.OUT
         with tempfile.TemporaryDirectory() as folder:
