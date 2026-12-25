@@ -16,9 +16,9 @@ When a subnet is removed, its TAO is shared among those who hold its alpha. The 
 legacy rule can pay somebody who buys just before the removal more than they spent. The newer rule never does, but it pays those who wait less than the next
 seller gets, so everybody does better by selling first. No rule that looks only at the pool at the moment of removal can avoid both.
 
-This BIT proposes one rule for every subnet that uses one more fact: how much of each stake was added in the last one to two weeks. That alpha is paid an
+This BIT proposes one rule for every subnet that uses one more fact: how much of each stake was added in the last two weeks. That alpha is paid an
 equal share, or what selling all of it back into the pool would bring, whichever is less. The rest of the pot is shared equally among the alpha held longer. Buying late then never
-pays by itself, and holders who stayed are paid as under the legacy rule.
+pays by itself, and if nobody bought lately everybody is paid as under the legacy rule.
 
 ## Motivation
 
@@ -31,13 +31,17 @@ all open loans included:
 | --- | --- | --- | --- |
 | Legacy: pool alpha not counted | 45 | 94 | 0 |
 | Newer: pool alpha counted | 0 | 139 | 0 |
-| This BIT | 0 | 94 | 45 |
+| This BIT, if nobody bought lately | 0 | 94 | 45 |
+
+We don't know who bought lately, so the last row assumes nobody did. Recent buyers would still rather sell than wait, in any subnet.
 
 - **Late buying takes TAO from holders.** In 45 subnets the legacy rule would pay more for one alpha than it costs.
+- **The race is not only theory.** We wrote a test down first and then read 30 past removals of older subnets. In 28 the last market price was within 10% of the payout, where the race should end. Of the older
+  subnets that stayed, 13% were that close at the same blocks. In the 7 removals under the newer rule that we could read, those who waited got 47% of the last price in the middle case ([result](../docs/RUSH_TEST_RESULT.md)).
 - **A race takes TAO from whoever is slow.** Under the newer rule selling first beats waiting at every point in all but one of the 35 subnets it applies to. The exception is
   Honmono, where that would stop being true once 95% of holders' alpha is sold. For 8 of them, that selling alone would push the slow
   price low enough to make them first in line for removal within a week.
-- **Holders in newer subnets are paid much less.** Together, those 35 would pay their holders 15,170 TAO. Under the legacy rule or this BIT they would pay 28,759 TAO.
+- **Holders in newer subnets are paid much less.** Together, those 35 would pay their holders 15,170 TAO. Under the legacy rule, or this BIT with no recent buyers, they would pay 28,759 TAO.
 
 These figures say what the rules allow. We don't claim that anybody has done it.
 
@@ -45,40 +49,46 @@ These figures say what the rules allow. We don't claim that anybody has done it.
 
 ### What is stored
 
-One optional record for each stake row `(hotkey, coldkey, netuid)`, about 20 bytes:
+One optional record for each stake row `(hotkey, coldkey, netuid)`:
 
 ```rust
-struct Lows { week: u32, this: u64, last: u64 }
+struct Recent { since: u32, long: SafeFloat, next: SafeFloat }
 ```
 
-`week` is `block / 50_400`. `this` is the least the row has held during `week`, counting what it held when the week began. `last` is the same for the week before. Both are in
-**share units** of the hotkey's share pool, not alpha, so that emissions, which raise the value of a share, don't look like a purchase.
+`since` is the block it began. `long` is how much of the row counts as held for long now, and `next` how much will once `SPAN` blocks have passed since then. `SPAN` is 100,800 blocks, or 14 days. Both amounts are in the
+**shares** of the hotkey's pool that the row itself is kept in, not in alpha, so that emissions, which raise the value of a share, don't look like a purchase. That is 52 bytes. A row without a record holds nothing recent, so the
+upgrade needs no migration, and all stake that exists then counts as held for long.
 
-- A row's record is updated whenever its shares change, using the balance before and after. Nothing runs on a schedule.
-- A row with no record has not changed since the upgrade. All of it counts as held longer. No migration is needed.
-- What miners, validators and subnet owners are newly paid in alpha adds shares to their own rows, so it counts as recent for up to two weeks.
-- When stake moves between hotkeys or subnets of one coldkey, or to another coldkey, the receiving row treats it as new.
-- Once a row has been still for two weeks its record carries no information and may be dropped the next time the row is touched.
+When a row goes from `before` to `after` shares at block `now`:
 
-At a removal in week `w`, first bring the record to `w` as above. A row's **recent** shares are its shares less the lower of `this` and `last`, or zero. The window is
-therefore between one and two weeks, never shorter than one.
+1. **Bring the record up to date.** If fewer than `SPAN` blocks have passed since `since`, leave it. If fewer than two spans have, set `since += SPAN`, `long = next`, `next = before`. Otherwise drop it. Drop it too when `long` has reached `before`.
+2. **If there is none,** and `after > before`, start one with `since = now`, `long = before`, `next = after`. If the row only shrank, store nothing.
+3. **If there is one,** lower `long` and `next` to `after` where they are higher. A purchase doesn't raise either of them.
+
+At a removal, do step 1 with the row's current shares. Its **recent** shares are what it holds less `long`, or zero without a record.
+
+Nothing bought less than 14 days ago ever counts as held for long. A single purchase does after exactly 14 days. A second one made before that takes between 14 and 28. Nothing runs on a schedule.
+
+- What miners, validators and subnet owners are newly paid in alpha adds shares to their own rows, so it counts as recent.
+- When stake moves between hotkeys or subnets of one coldkey, or to another coldkey, the receiving row treats it as new. Carrying the record along would be kinder and is left open.
+- A hotkey's share pool can close and start again (`AlphaSharePoolEpoch`). A row from an earlier epoch reads as empty, and so must its record.
 
 ### The payout
 
 The steps in the removal keep their order: the validators' shared funds are sold into the pool, the alpha is counted, loans are settled, stakes are paid.
 
 1. After the shared funds are sold, record the pool's TAO `T` and alpha `A`.
-2. In the pass that counts the alpha, also add up the recent alpha `X`. The count `N` is all stakes plus the protocol's alpha, for every subnet. Pool alpha is not counted.
+2. In the pass that counts the alpha, count recent stake separately. `H` is all other stakes plus the protocol's alpha, for every subnet. Pool alpha is not counted. `X` is the recent stake plus the alpha locked in recent longs.
+   A long is recent if it was opened less than `SPAN` blocks ago.
 3. Shorts pay into the pot as they do now. Call the pot `P`.
-4. Let `back` be what selling `X` alpha into a pool of `T` and `A` would bring, from the swap pallet's own simulation and without fees. With equal weights it is `T·X / (A+X)`.
-5. Let `P'` be `P` plus the TAO that the solvent longs took out, and `N'` be `N` plus their locked alpha, as `settle_longs` works them out now.
-6. **If `back ≥ P'·X / N'`,** pay everybody `P'/N'` for each alpha, as the legacy rule does.
-7. **Otherwise** pay the recent alpha `back / X` for each alpha, and settle the longs and pay the other stakes and the protocol with the pot `P − back` and the count `N − X`.
+4. Let `back` be what selling `X` alpha into a pool of `T` and `A` would bring, from the swap pallet's own simulation, without fees and rounded down. With equal weights it is `T·X / (A+X)`.
+5. Let `e` be the rate at which `settle_longs` would share `P` today among all stakes and all longs, recent or not.
+6. Recent alpha gets `Y = min(e·X, back)` in all, split evenly. A recent long's part is reduced by the TAO it took, at most to zero. Call what is deducted this way `C`.
+7. Everything else is settled as today with the pot `P − Y + C` and the count `H`: first the other longs, then the stakes and the protocol.
 
-Alpha locked in a long counts as recent if the long was opened in week `w` or `w−1`, and as held longer if not. A recent long's share is worked out at the recent rate. What it
-owes is deducted from that share, as now, and goes to the older alpha. When a long closes, the alpha it returns to stake is new to that row.
+If nobody bought lately, `X` is zero and this is the legacy rule. If `back` is not the smaller one, everybody gets `e`, which is the legacy rule again. The payments always add up to `P`, because step 7 shares whatever step 6 leaves.
 
-All divisions round down, and what is left over is handled as now. `dissolution_counts_pool_alpha` is no longer needed for the count.
+All divisions round down, and what is left over is handled as now. When a long closes, the alpha it returns to stake is new to that row. `dissolution_counts_pool_alpha` is no longer needed for the count.
 
 ## Rationale
 
@@ -91,7 +101,10 @@ there is, and has the smallest race.
 
 **Why late buying doesn't pay here.** Whatever somebody buys and sells in the window, they could have done at least as well by only selling and then waiting, if nobody else trades. Buying only moves TAO between them
 and the others, so it is enough that no other party gets less. The shared funds sell the same alpha at a higher price. Recent alpha never gets more than its own buying added to the
-pool, so the older alpha has at least as much to share as it would have had.
+pool, so the older alpha has at least as much to share as it would have had. The [full proof](../docs/PAYOUT_RULES.md) covers other recent buyers and other people's loans too.
+
+**Why recent alpha can't be paid more.** Suppose a rule pays all recent alpha alike and shares out the whole pot. If it paid more than `back`, somebody who owns the shared funds could buy just before the removal and profit. If it paid more than `e`,
+an old holder could move stake to a new wallet and profit. So `min(e·X, back)` is the most any such rule can safely pay.
 
 **How long to look back.** A window works if nobody can tell, that far ahead, which subnet will go. In [68 past removals](../docs/SUBNET_BACKTEST_RESULT.md) the line for removal had the
 right subnet in first place this often:
@@ -102,45 +115,48 @@ right subnet in first place this often:
 | 14 days | 8 of 68 | 40 of 68 |
 | 30 days | 6 of 68 | 17 of 68 |
 
-Weeks look back between 7 and 14 days. Counting in fortnights would look back between 14 and 28, for the same 20 bytes. It would leave far less to guess from, and buyers who are caught by
-it lose little more than an unusually good price. We use weeks in the numbers here and leave the choice open.
+That is why `SPAN` is 14 days and not 7. A longer one would leave less to guess from, and would treat more honest buyers as recent.
 
 **What was tried and dropped.**
 
 - *Refund each buyer what they paid.* Two wallets can trade in turn so that one holds a receipt for more than both spent.
 - *Pay recent alpha as the newer rule does.* This gives no reward for late buying either, but it makes every recent buyer race to sell.
 - *Undo the buying before the shared funds are sold.* A part-owner of the shared funds could then gain by pushing up the price at which they are sold.
+- *Remember the least held in this calendar week and the last.* Somebody who buys in the last block of a week is then recent for only seven days and one block.
 - *Pay by an average price of the last weeks.* The pot may hold less than that, so somebody still has to be last.
 
 **An optional further step.** Leaving the protocol's own alpha out of the count would leave 85 subnets with a race instead of 94. It is 15% of what would be shared out today.
 
 ## Backwards Compatibility
 
-- Holders of legacy subnets who haven't bought in the last two weeks are paid at least what they are now.
-- Holders of newer subnets who haven't bought lately are paid more than now. The TAO comes from what is now recycled as the pool's own share, so less is recycled.
-- Recent buyers in subnets where the legacy rule pays above the price are paid less than now. An announcement ahead of the upgrade would give them time to decide.
+- In legacy subnets, stake held for longer than the window is paid at least what it is now.
+- In newer subnets it is paid more than now. The TAO comes from what is now recycled as the pool's own share, so less is recycled.
+- Recent alpha can be paid less than now, above all where the legacy rule pays more than the price. That includes newly earned alpha and stake that was moved. An announcement ahead of the upgrade would give them time to decide.
 - Moving stake makes it look new. Wallets and exchanges that move stake between hotkeys should say so to their users.
-- A stake change costs one more storage read and write. The counting pass reads one more record for each row, so its weight needs a new benchmark.
+- A purchase costs one more storage read and write. A sale costs one more read, and a write only if the row has a record. The counting pass reads one more record for each row, so its weight needs a new benchmark.
 
 ## Reference Implementation
 
-- [`payout.rs`](payout.rs): the record and the split in whole rao, with tests that play random removals and compare the record with a full history.
-- `radar/payout_rules.py`: the same rule with uneven pool weights and loans, used for the table above.
-- `tests/test_payout_rules.py`: the claims in exact fractions, with up to four wallets and six trades.
+- [`payout.rs`](payout.rs): the record and the split in whole rao, for equal weights and no loans. In 400,000 random removals a late buyer never gained a single rao.
+- `radar/payout_rules.py`: `split` is steps 4 to 7 with loans of both kinds and any pool weights, and `touch` and `settle` are the record.
+- `tests/test_payout_rules.py`: the claims in exact fractions, against other recent buyers, loans and several wallets.
 
 This is reference arithmetic. It has not been built into the subtensor runtime or run on a test network.
 
 ## Security Considerations
 
 - **Many wallets.** Splitting purchases doesn't help, because the recent alpha is capped as a whole.
-- **Waiting out the window.** Somebody who buys more than two weeks ahead is treated as a holder. They carry the price for that long, and
+- **Waiting out the window.** Somebody who buys at least two weeks ahead is treated as a holder. They carry the price for that long, and
   mostly without knowing which subnet will go: two weeks before 68 past removals, the next in line was the right one 8 times.
-- **Buyers who trade among others.** The argument is about one party when nobody else trades. Somebody who buys early in a week of buying can still gain from those who buy after them, as in any market.
+- **Buyers who trade among others.** The argument is about one party when nobody else trades. Somebody who buys early while others are buying can still gain from those who buy after them, as in any market.
+- **Lifting what shorts pay.** `ShortSettlePrice` is a slow average, and a buyer who holds the price up for the whole window moves it about a quarter of the way there. Other people's shorts then pay more into the pot, and
+  older holders share it, perhaps the buyer among them. On the reading above shorts would pay 5,116 TAO in all and hold 13,197, so 8,081 TAO is the most this could move, over 48 subnets. It pays only if nobody sells into the higher price for two weeks. The same is true
+  under both existing rules.
 - **Loans opened late.** The argument covers other people's loans but not a buyer who also opens one. Separately, a short is settled by a slow average price. Where the price stands above that average, a
   short opened just before a removal can pay, whichever payout rule is used. On the reading above that was so in 19 subnets, for 37 TAO in all and 16 in the largest. The lending design
   accepts such a profit. If that changes, charging a short opened in the last week at least what it received would close it.
-- **Making a rival's stake look new.** A record only changes when its owner's shares change. If others can add stake to somebody's row, that must not lower `this` or `last`, and by the definition above it
-  can't: adding never lowers the least held.
+- **Making a rival's stake look new.** A record only changes when its owner's shares change. If others can add stake to somebody's row, that must not lower `long`, and by the steps above it
+  can't: adding never lowers either amount. It can only start a record in which the old stake is all held for long.
 - **Cost of a removal.** One more read for each row in a pass that already walks them all.
 
 ## Copyright

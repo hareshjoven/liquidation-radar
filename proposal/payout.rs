@@ -1,36 +1,42 @@
-//! Reference arithmetic for the payout rule in BIT-draft.md, in rao, with no dependencies.
+//! Reference arithmetic for the payout rule in BIT-draft.md, in rao, with no dependencies. Loans and uneven pool weights are in radar/payout_rules.py.
 //! `rustc --edition 2024 --test -O payout.rs && ./payout` runs its tests.
 #![allow(dead_code)]
 
+/// How long alpha is held before it stops being recent: 14 days of 12-second blocks.
+pub const SPAN: u32 = 14 * 7_200;
+
 /// What one stake row keeps, so that alpha bought lately can be told from alpha held longer.
-/// It is written only when the row's shares change. A row without one has been still since before the upgrade: all of it is held longer.
+/// A row without one holds nothing recent, so a row that never buys never stores anything.
+/// On the chain `long` and `next` have the type of the row's own shares.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Lows {
-    pub week: u32,
-    /// Least held during `week`, counting what was held when it began.
-    pub this: u64,
-    /// The same for the week before.
-    pub last: u64,
+pub struct Recent {
+    /// The block this span began.
+    pub since: u32,
+    /// What counts as held for long now.
+    pub long: u64,
+    /// What will, once the span is over.
+    pub next: u64,
 }
 
-impl Lows {
-    /// The record as it stands in `week`, for a row that held `held` until now.
-    pub fn at(kept: Option<Self>, week: u32, held: u64) -> Self {
-        match kept {
-            Some(k) if k.week >= week => k,
-            Some(k) if k.week.saturating_add(1) == week => Self { week, this: held, last: k.this },
-            _ => Self { week, this: held, last: held },
+impl Recent {
+    /// The record as it stands at block `now`, for a row that has held `held` since it was last touched.
+    pub fn at(kept: Option<Self>, now: u32, held: u64) -> Option<Self> {
+        let k = kept?;
+        let passed = now.saturating_sub(k.since) / SPAN;
+        match passed {
+            0 => Some(k),
+            1 if k.next < held => Some(Self { since: k.since.saturating_add(SPAN), long: k.next, next: held }),
+            _ => None,
         }
     }
     /// Call when the row goes from `before` to `after`.
-    pub fn touch(kept: Option<Self>, week: u32, before: u64, after: u64) -> Self {
-        let k = Self::at(kept, week, before);
-        Self { this: k.this.min(after), ..k }
+    pub fn touch(kept: Option<Self>, now: u32, before: u64, after: u64) -> Option<Self> {
+        let k = Self::at(kept, now, before).unwrap_or(Self { since: now, long: before, next: before.max(after) });
+        (k.long < after).then(|| Self { next: k.next.min(after), ..k })
     }
     /// How much of a row that holds `held` was bought lately.
-    pub fn recent(kept: Option<Self>, week: u32, held: u64) -> u64 {
-        let k = Self::at(kept, week, held);
-        held.saturating_sub(k.this.min(k.last))
+    pub fn amount(kept: Option<Self>, now: u32, held: u64) -> u64 {
+        Self::at(kept, now, held).map_or(0, |k| held.saturating_sub(k.long))
     }
 }
 
@@ -84,7 +90,8 @@ mod tests {
         let mut d = Dice(0x9e37_79b9_7f4a_7c15);
         let mut tried = 0;
         for _ in 0..400_000 {
-            let (tao, alpha, funds, others, kept) = (d.size(), d.size(), if d.roll(2) == 0 { 0 } else { d.size() }, d.size(), if d.roll(2) == 0 { 0 } else { d.size() });
+            let some = |d: &mut Dice| if d.roll(3) == 0 { 0 } else { d.size() };
+            let (tao, alpha, funds, others, kept) = (d.size(), d.size(), some(&mut d), some(&mut d), some(&mut d));
             let buy = 1 + d.roll(alpha);
             if buy >= alpha {
                 continue;
@@ -95,34 +102,41 @@ mod tests {
             tried += 1;
             let still = removal(tao, alpha, funds, others, kept, 0);
             let late = removal(after, alpha - buy, funds, others, kept, buy);
-            // Two divisions on each side, each rounded down: a few rao, never more.
-            assert!(late.1 as u128 <= still.1 as u128 + cost + 2, "{tao} {alpha} {funds} {others} {kept} {buy}");
-            assert!(late.0 + 2 >= still.0 && late.2 + 1 >= still.2, "{tao} {alpha} {funds} {others} {kept} {buy}");
+            // Not even by one rao, whether or not the buyer owns the shared funds.
+            assert!(late.1 as u128 <= still.1 as u128 + cost, "{tao} {alpha} {funds} {others} {kept} {buy}");
+            assert!(late.1 as u128 + late.2 as u128 <= still.1 as u128 + still.2 as u128 + cost, "{tao} {alpha} {funds} {others} {kept} {buy}");
+            assert!(late.0 >= still.0 && late.2 >= still.2, "{tao} {alpha} {funds} {others} {kept} {buy}");
             assert!(late.0 as u128 + late.1 as u128 + late.2 as u128 <= after as u128);
         }
         assert!(tried > 100_000);
     }
 
     #[test]
-    fn lows_agree_with_the_whole_history() {
+    fn the_record_agrees_with_the_whole_history() {
         let mut d = Dice(7);
-        for _ in 0..2_000 {
-            let (mut held, mut kept) = (d.roll(100), None);
-            let first = held;
+        for _ in 0..20_000 {
+            let (mut held, mut kept, mut now) = (d.roll(100), None, 10 * SPAN);
             let mut story = vec![(0u32, held)];
-            let mut day = 14;
             for _ in 0..d.roll(12) {
-                day += d.roll(9) as u32;
+                now += [0, 1, d.roll(SPAN as u64) as u32, SPAN - 1, SPAN, SPAN + 1, 2 * SPAN][d.roll(7) as usize];
                 let next = d.roll(100);
-                kept = Some(Lows::touch(kept, day / 7, held, next));
+                kept = Recent::touch(kept, now, held, next);
                 held = next;
-                story.push((day, held));
+                story.push((now, held));
             }
-            day += d.roll(20) as u32;
-            let since = (day / 7 - 1) * 7;
-            let start = story.iter().filter(|x| x.0 < since).last().map_or(first, |x| x.1);
-            let least = story.iter().filter(|x| x.0 >= since).map(|x| x.1).fold(start, u64::min);
-            assert_eq!(Lows::recent(kept, day / 7, held), held - least);
+            for wait in [0, 1, SPAN / 2, SPAN - 1, SPAN, 2 * SPAN - 1, 2 * SPAN] {
+                let long = held - Recent::amount(kept, now + wait, held);
+                let least = |back: u32| {
+                    let from = now + wait - back;
+                    let start = story.iter().rev().find(|x| x.0 <= from).unwrap().1;
+                    story.iter().filter(|x| x.0 > from).map(|x| x.1).fold(start, u64::min)
+                };
+                // Nothing held for less than one span counts, and everything held for two does.
+                assert!(long <= least(SPAN) && long >= least(2 * SPAN));
+            }
         }
+        let one = Recent::touch(None, 500, 3, 10);
+        assert_eq!((Recent::amount(one, 500 + SPAN - 1, 10), Recent::amount(one, 500 + SPAN, 10)), (7, 0));
+        assert_eq!(Recent::touch(None, 500, 10, 3), None);
     }
 }

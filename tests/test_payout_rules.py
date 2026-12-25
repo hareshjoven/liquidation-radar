@@ -61,22 +61,85 @@ class Rules(unittest.TestCase):
             seen.add((undone, funds > 0, len(now) > 1))
         self.assertEqual(len(seen), 8)
 
-    def test_two_numbers_per_holder_are_enough_to_know_who_bought_late(self):
-        """They give the least held since the start of the week before, so nothing bought in the last seven days counts as held for longer."""
-        draw = random.Random(9)
-        for _ in range(300):
-            held, day, kept, seen = [draw.randrange(5)], 0, None, []
-            kept = (0, held[0], held[0])
-            seen = [(0, held[0])]
+    def test_the_whole_proposal_with_loans_and_other_late_buyers(self):
+        """One trader against everybody else: older holders, other recent buyers, owners of the shared funds, and loans of both kinds opened by others."""
+        rng, seen = random.Random(21), set()
+        amount = lambda low, high: Fraction(rng.randint(low, high), rng.randint(1, 9))
+        for _ in range(4000):
+            tao, start, power = amount(1, 300), amount(1, 300), rng.choice((1, 1, 2, 3))
+            worth = lambda tokens: tao * (start / tokens) ** power
+            funds, dues, old, new = (rng.choice((0, amount(1, top))) for top in (300, 60, 300, 90))
+            longs, late = ([(amount(1, 60), amount(1, 200)) for _ in range(rng.randint(0, 2))] for _ in range(2))
+            mine = rng.choice((0, amount(1, 300)))
+            kept = mine * rng.choice((0, 1, Fraction(rng.randint(1, 19), 20)))
+            sold, x = mine - kept, (start + mine - kept) * Fraction(rng.randint(1, 19), 20)
+            ends = []
+            for bought in (0, x):
+                pool = start + sold - bought + funds
+                recent, older = payout_rules.split(worth(pool), lambda n: worth(pool) - worth(pool + n), dues, old + kept, new + bought, longs, late)
+                owed = [older * a - t for t, a in longs] + [recent * a - t for t, a in late]
+                ends.append((older * old, recent * new, worth(start + sold - bought) - worth(pool), *(max(0, o) for o in owed), recent * bought + older * kept + tao - worth(start + sold - bought)))
+                out = sum(ends[-1])
+                self.assertLessEqual(out, tao + dues)
+                if old + kept:
+                    self.assertEqual(out, tao + dues)  # all of it is shared out, and never more
+                self.assertLessEqual(recent, older if old + kept or any(o > 0 for o in owed[:len(longs)]) else recent)
+            for was, now in zip(ends[0][:-1], ends[1][:-1]):
+                self.assertGreaterEqual(now, was)  # nobody else gets less
+            self.assertLessEqual(ends[1][-1], ends[0][-1])  # so the trader can't get more
+            seen.add((old + kept > 0, new > 0, bool(longs), bool(late), funds > 0))
+        self.assertEqual(len(seen), 32)
+
+    def test_no_safe_rule_is_kinder_to_recent_buyers(self):
+        """Pay recent alpha a little more than ours does, and either a buyer who owns the shared funds or a holder who moves tokens to a new wallet gains."""
+        rng, seen = random.Random(5), set()
+        amount = lambda low, high: Fraction(rng.randint(low, high), rng.randint(1, 9))
+        for _ in range(2000):
+            tao, pool, funds, older, new = amount(1, 300), amount(1, 300), rng.choice((0, amount(1, 300))), amount(1, 300), amount(1, 300)
+            worth = lambda tokens: tao * pool / tokens
+            left, back = worth(pool + funds), worth(pool + funds) - worth(pool + funds + new)
+            more = payout_rules.split(left, lambda x: back, 0, older, new)[0] * Fraction(1001, 1000)
+            bought = more * new - (worth(pool) - worth(pool + new)) + (worth(pool) - left) - (worth(pool + new) - worth(pool + funds + new))
+            moved = more * new - left * new / (older + new)
+            self.assertGreater(max(bought, moved), 0)
+            seen.add((bought > 0, moved > 0))
+        self.assertGreaterEqual(len(seen), 2)
+
+    def test_the_split_is_the_one_the_table_uses(self):
+        rng = np.random.default_rng(2)
+        for _ in range(100):
+            net = network(tao=rng.uniform(10, 1e5, 4), alpha=rng.uniform(1e3, 1e6, 4), held=rng.uniform(1e4, 3e6, 4), basket=rng.uniform(0, 9e3, 4), protocol=rng.uniform(0, 1e5, 4), quote=rng.uniform(0.3, 0.7, 4))
+            new = rng.uniform(0, 0.99, 4) * (net.held - net.basket)
+            recent, long = payout_rules.undo(net, new)
+            for i in range(4):
+                left, power, pool = payout_rules.funded(net)[i], (1 - net.quote[i]) / net.quote[i], net.alpha[i] + net.basket[i]
+                got = payout_rules.split(left, lambda x: left * (1 - (pool / (pool + x)) ** power), 0, net.held[i] - net.basket[i] - new[i] + net.protocol[i], new[i])
+                np.testing.assert_allclose(got, (recent[i], long[i]))
+
+    def test_one_small_record_per_holder_is_enough_to_know_who_bought_late(self):
+        """Nothing held for less than the span counts as held for long, everything held for two spans does, and one purchase waits exactly one."""
+        draw, span, written = random.Random(9), 10, 0
+        for _ in range(3000):
+            held, now, kept, seen = draw.randrange(5), 100, None, []
+            seen.append((0, held))
             for _ in range(draw.randrange(1, 25)):
-                day += draw.choice((0, 1, 1, 2, 5, 9, 20))
-                now = max(0, held[-1] + draw.randrange(-3, 4))
-                kept = payout_rules.lows(kept, day // 7, held[-1], now)
-                held.append(now)
-                seen.append((day, now))
-                since = max(0, (day // 7 - 1) * 7)
-                carried = [h for d, h in seen if d < since][-1:]
-                self.assertEqual(min(kept[1:]), min(carried + [h for d, h in seen if d >= since]))
+                now += draw.choice((0, 1, 1, 2, 5, 9, 10, 11, 20, 45))
+                after = max(0, held + draw.randrange(-3, 4))
+                was, kept = kept, payout_rules.touch(kept, now, held, after, span)
+                if was is None and after <= held:
+                    self.assertIsNone(kept)  # selling from a quiet row stores nothing
+                held = after
+                seen.append((now, held))
+                for later in (0, 1, 9, 10, 25):
+                    state = payout_rules.settle(kept, now + later, held, span)
+                    long = held if state is None else state[1]
+                    least = lambda back: min([h for t, h in seen if t <= now + later - back][-1:] + [h for t, h in seen if t > now + later - back])
+                    self.assertLessEqual(long, least(span))
+                    self.assertGreaterEqual(long, least(2 * span))
+                    written += long < held
+            one = payout_rules.touch(None, 500, held, held + 7, span)
+            self.assertEqual([payout_rules.settle(one, 500 + t, held + 7, span) for t in (9, 10)], [(500, held, held + 7), None])
+        self.assertGreater(written, 1000)
 
     def test_the_undo_rule_pays_out_what_the_pool_holds(self):
         rng = np.random.default_rng(6)

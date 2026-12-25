@@ -43,10 +43,11 @@ async function film(){
   await show('#run',20);await say('If a removal were certain, should holders sell first or wait for the payout? '+text('#runTitle')+'.');
   const crowd=$('#crowd');crowd.scrollIntoView({block:'center',behavior:'smooth'});await sleep(600);await point(crowd);await tween(2600,k=>{crowd.value=99*k;crowd.dispatchEvent(new (W().Event)('input',{bubbles:true}))});
   await say(text('#runSay')+'');
+  if($('#stopTitle')){await show('#stopTitle',20);const seen=text('#stopText');await say('Past prices agree. In '+need(seen,/: in (\\d+) the last/)[0]+' of '+need(seen,/then read (\\d+)/)[0]+' removals we tested, the last price was within a tenth of the payout.')}
   await show('#rule',20);const law=k=>button('.rules',['Older rule','Newer rule','Our rule'][k]);await press(law(0));
   await say('Could a better payout rule stop that? The older of Bittensor\\u2019s two pays people for buying just before a removal, in '+need(text('#ruleSay'),/In (\\d+) subnets/)[0]+' subnets.');
   await press(law(1));await say('The newer one makes holders race to sell in every subnet. We proved that no rule which looks only at the pool can avoid both.');
-  await press(law(2));await say('Our rule undoes last week\\u2019s buying before it pays. On its own, buying late never pays off, and '+need(text('#ruleSay'),/holders in (\\d+) subnets/)[0]+' subnets have neither problem.');
+  await press(law(2));await say('Our rule undoes the last two weeks of buying before it pays. On its own, buying late never pays off, and '+need(text('#ruleSay'),/holders in (\\d+) subnets/)[0]+' subnets have neither problem.');
   const [right,tried]=need(text('#pastTitle'),/(\\d+) out of (\\d+)/);await show($('#pastTitle'));
   await say('Is the rule right? It named the correct subnet in '+right+' of '+tried+' removals since October 2025.');
   await show('#sealText',20);const locked=button('#seals','Try it early'),ready=button('#seals','Open it');

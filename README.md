@@ -30,7 +30,7 @@ Other tools list the subnets most at risk today. This page adds what we could no
   Past removals [ended where it says](docs/RUSH_TEST_RESULT.md): the last price met the payout in 28 of 30 cases we had not looked at before.
 - **Why no simple payout rule can fix that.** The chain has used two rules. One rewards people who buy just before a removal, the other makes holders race
   to sell. We [proved](docs/PAYOUT_RULES.md) that no rule which looks only at the pool can avoid both, and give one that undoes
-  the last week's buying first and does better than both. It is written up as a [draft proposal](proposal/BIT-draft.md). Switch between the three on the page and watch every subnet cross the line.
+  the last two weeks' buying first and does better than both. It is written up as a [draft proposal](proposal/BIT-draft.md). Switch between the three on the page and watch every subnet cross the line.
 
   ![Each trading subnet as a dot under the three payout rules. Under the older rule every dot rewards late buying or a race to sell, under the newer rule all of them race, and under ours 45 do neither](docs/pictures/rules.webp)
 

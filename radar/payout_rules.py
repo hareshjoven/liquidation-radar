@@ -23,7 +23,7 @@ def funded(net: subnets.Network) -> np.ndarray:
 
 
 def undo(net: subnets.Network, recent: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Our rule: TAO for each alpha bought in the last week, and for each alpha held longer. `recent` is how much was bought.
+    """Our rule: TAO for each alpha bought lately, and for each alpha held longer. `recent` is how much was bought.
 
     The shared funds' alpha is sold first. Late alpha then gets an equal share, or what selling all of it back would bring if that is less."""
     net, power = older(net), (1 - net.quote) / net.quote
@@ -35,12 +35,47 @@ def undo(net: subnets.Network, recent: np.ndarray) -> tuple[np.ndarray, np.ndarr
     return np.where(undone, np.divide(back, recent, out=np.zeros_like(back), where=recent > 0), each), np.where(undone, subnets.payout(without), each)
 
 
-def lows(kept: tuple, week: int, before, now) -> tuple:
-    """What our rule needs per holder: (week, least held in it, least held in the week before). Call it only when a balance changes, or to read it."""
-    then, this, last = kept
-    if week > then:
-        this, last = before, this if week == then + 1 else before
-    return week, min(this, now), last
+SPAN = 14 * 7200  # blocks: how long alpha is held before our rule stops calling it recent
+
+
+def settle(kept: tuple | None, now: int, held, span: int = SPAN) -> tuple | None:
+    """The record as it stands at block `now`, for a holder whose balance has been `held` since it was last touched."""
+    if kept is None or now < kept[0] + span:
+        return kept
+    since, _, then = kept
+    return (since + span, then, held) if now < since + 2 * span and then < held else None
+
+
+def touch(kept: tuple | None, now: int, before, after, span: int = SPAN) -> tuple | None:
+    """What our rule needs per holder: (block it began, what counts as held for long, what will `span` later). None if all of it does.
+
+    Call it when a balance changes. Nothing bought less than `span` ago ever counts as held for long, and a single purchase does after exactly `span`."""
+    kept = settle(kept, now, before, span)
+    since, long, then = kept or (now, before, max(before, after))
+    return (since, min(long, after), min(then, after)) if long < after else None
+
+
+def share(pot, tokens, longs):
+    """The rate that shares a pot equally among `tokens` and the locked alpha of the longs, each long less the TAO it took. One worth less than it took drops out."""
+    longs = sorted(longs, key=lambda x: x[0] / x[1])
+    while tokens or longs:
+        rate = (pot + sum(t for t, _ in longs)) / (tokens + sum(a for _, a in longs))
+        if not longs or rate * longs[-1][1] >= longs[-1][0]:
+            return rate
+        longs.pop()
+    return 0 * pot
+
+
+def split(left, back, dues, older, recent, longs=(), late=()):
+    """The draft proposal's payout for one subnet: (TAO for each recent alpha, TAO for each older one).
+
+    `left` is the TAO in the pool once the shared funds' alpha is sold and `back(x)` what selling x more alpha would bring. `older` counts the chain's own alpha.
+    Loans are (TAO taken, alpha locked): `longs` were opened long ago, `late` ones lately."""
+    pot, new = left + dues, recent + sum(a for _, a in late)
+    each = share(pot, older + recent, [*longs, *late])
+    if new:
+        each = min(each, back(new) / new)
+    return each, share(pot - each * new + sum(min(t, each * a) for t, a in late), older, longs)
 
 
 def late(net: subnets.Network, rule=lambda after, x: (subnets.payout(after),) * 2, old: float = 0, funds: float = 0) -> np.ndarray:
