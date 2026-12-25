@@ -26,6 +26,7 @@ select{min-height:44px;max-width:100%;border:0;border-radius:4px;background:var(
 .look{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.look input{flex:1 1 320px;min-width:0;min-height:44px;border:0;border-radius:4px;background:var(--lift);color:var(--ink);font:inherit;padding:0 14px}.look input::placeholder{color:var(--dim)}.look button{min-height:44px;border:0;border-radius:4px;background:var(--ink);color:var(--deep);font:inherit;font-weight:600;padding:0 18px;cursor:pointer}.look button+button{background:var(--lift);color:var(--ink)}
 #walletSay .big{font-size:clamp(40px,5vw,68px)}#holding table{max-width:900px;margin-top:20px}#mineKey i{vertical-align:-2px}#holding .bad{color:var(--hot);font-weight:600}
 .note{border-left:3px solid var(--line);padding-left:16px}#need{font-size:clamp(44px,5.4vw,76px)}
+#shoveSay{min-height:4.2em;margin-top:8px}.rail{display:flex;gap:2px;align-items:flex-end;height:46px;margin:14px 0 6px}.rail i{flex:1;min-width:0;height:18px;border-radius:2px;background:var(--line);transition:height .18s var(--go)}.rail i:first-child{background:var(--cool)}.rail .me{height:46px;background:var(--ink)}.rail .me:first-child{background:var(--hot)}.push{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center}.push input{margin:0}
 .tag{display:block;box-sizing:border-box;width:100%;max-width:400px;min-height:176px;padding:16px 18px;border-radius:6px;background:#0a1a52;color:var(--ink);text-decoration:none;line-height:1.35}.tag b{display:block;font-size:21px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tag svg{display:block;width:100%;height:26px;margin:12px 0}.tag small{display:block;color:var(--dim);margin-top:8px}
 .put{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:20px 32px;align-items:start}.put textarea{box-sizing:border-box;width:100%;height:112px;border:0;border-radius:4px;background:var(--lift);color:var(--ink);font:14px/1.45 ui-monospace,Consolas,monospace;padding:12px;resize:vertical}.put .again{margin-top:10px}
 body.badge{background:none;margin:0;overflow:hidden}body.badge>:not(#badge){display:none!important}#badge{max-width:400px}html:has(body.badge){background:none;color-scheme:normal}
@@ -57,6 +58,11 @@ body.badge{background:none;margin:0;overflow:hidden}body.badge>:not(#badge){disp
 <div><div class="big" id="need"></div><p class="lead" id="needText"></p><div id="curve" style="margin-top:22px"></div></div>
 <div><dl class="facts" id="facts" style="grid-template-columns:1fr 1fr"></dl></div>
 </div>
+<div id="shove"><h3 style="margin:44px 0 0">Push it yourself</h3>
+<p class="lead" id="shoveSay" role="status"></p>
+<div class="rail" id="rail" aria-hidden="true"></div>
+<div class="push"><span>Sell</span><input type="range" id="push" min="-1000" max="1000" step="5" value="0" aria-label="TAO sold or bought"><span>Buy</span></div>
+<p class="dim"><span id="bars"></span> This assumes nobody else trades, and leaves out fees. Buyers are left holding tokens that can lose value, and anyone can push the other way.</p></div>
 <details id="own"><summary>Put this on your own site</summary><div class="put"><div id="tag"></div><div><p style="margin-top:0">A small card that each visitor's browser keeps up to date from the chain. There is no key, no account and no server of ours behind it.</p><textarea id="embed" readonly aria-label="Code for your site"></textarea><button type="button" class="again" id="take" hidden>Copy the code</button></div></div></details></div></section>
 
 <section class="band deep" id="mine"><div class="in">
@@ -147,6 +153,13 @@ const level=(s,i,b)=>{if(safe(s,i,b)||s.started[i]===null)return-1;let line=Infi
   const k=carry(s,i,b);return b?(line-k*s.slow[i])/(1-k):s.slow[i]<line?Infinity:-1};
 // The one to beat after b blocks: the lowest slow price among the others that can be removed.
 const rival=(s,i,b)=>{let best=-1,low=Infinity;for(let j=0;j<s.id.length;j++)if(j!==i&&!safe(s,j,b)){const v=ahead(s,j,b);if(v<low){low=v;best=j}}return best};
+// The market price once x TAO has gone into the pool by buying, or come out of it by selling.
+const pushed=(s,i,x)=>spot(s,i)*(1+x/s.tao[i])**(1/(1-s.quote[i]));
+// Subnet i's place after b blocks for any trade made now, with the others worked out once so that dragging costs nothing.
+const pusher=(s,i,b)=>{const line=queue(s,b).filter(j=>j!==i),v=line.map(j=>ahead(s,j,b)),k=carry(s,i,b),older=j=>s.born[j]-s.born[i]||s.id[j]-s.id[i];
+  return{line,at:x=>{const mine=k*s.slow[i]+(1-k)*Math.min(pushed(s,i,x),1);let n=0;while(n<v.length&&(v[n]<mine||v[n]===mine&&older(line[n])<0))n++;return n+1},
+    // Least buying that puts n others ahead of it in line.
+    climb:n=>{const p=(v[n-1]-k*s.slow[i])/(1-k);return!(p<=1)?Infinity:s.tao[i]*(Math.max(p/spot(s,i),1)**(1-s.quote[i])-1)}}};
 // TAO one alpha would be paid. The chain sells the validators' shared funds into the pool first, then divides what is left.
 const payout=(s,i)=>{const f=s.basket[i],a=s.alpha[i]+f;return s.held[i]>f?s.tao[i]*(f?s.alpha[i]/a:1)**((1-s.quote[i])/s.quote[i])/(s.held[i]-f+s.protocol[i]+(s.born[i]>s.fresh?a:0)):0};
 // What selling `a` alpha brings now, after the price it moves on the way.
@@ -201,7 +214,7 @@ const pick=(i,go)=>{chosen=i;$('pick').value=S.id[i];const ends_=S.id.map((_,j)=
   $('needText').textContent=S.started[i]===null?`${nice(i)} has no market price yet. Unless its owner starts it, it goes to the front of the line when its protection ends${ends>0?' on '+date(when(ends)):''}.`:ends>7*DAY?`${nice(i)} can't be removed before ${date(when(ends))}.`:seven===Infinity?`No amount of selling makes ${nice(i)} first in line within 7 days. Its slow price falls too slowly.`:seven<.005?`${nice(i)} would be first in line within 7 days even if nobody sold.`:`of selling, held down for 7 days, would make ${nice(i)} first in line. That is ${(seven/S.tao[i]*100).toFixed(seven/S.tao[i]<.1?1:0)}% of the TAO in its pool${S.dollar?`, about $${num(seven*S.dollar)}`:''}.`;
   const f=[['Place in line today',rank?`${rank} of ${q.length}`:'Protected'],['Protection',ends>0?'until '+date(when(ends),{day:'numeric',month:'short'}):'ended'],['Slow price',S.started[i]===null?'0':coin(S.slow[i])],['Market price',S.started[i]===null?'none':coin(p)],['TAO in its pool',tao(S.tao[i])],['Paid per alpha if removed now',coin(pay)]];
   const jump=ends_.map(d=>[d,rival(S,i,d*DAY+2)]).filter(([d])=>needed(S,i,d*DAY-2)<Infinity);f.jump=jump.length?` The jump after ${Math.round(jump[0][0])} days is where ${nice(jump[0][1])} loses its protection and becomes the one to beat.`:'';
-  $('facts').innerHTML=f.map(([a,v])=>`<div><dt>${a}</dt><dd>${esc(v)}</dd></div>`).join('');curve(b,f.jump);draw();views();own();if(go)$('one').scrollIntoView({behavior:calm.matches?'auto':'smooth'})};
+  $('facts').innerHTML=f.map(([a,v])=>`<div><dt>${a}</dt><dd>${esc(v)}</dd></div>`).join('');curve(b,f.jump);draw();views();shove();own();if(go)$('one').scrollIntoView({behavior:calm.matches?'auto':'smooth'})};
 // A subnet somebody chose stays chosen, and its number goes in the page's address so it can be shared.
 const choose=(i,go)=>{kept=S.id[i];try{history.replaceState(null,'','#'+kept)}catch{}pick(i,go)},asked=()=>S.id.indexOf(+location.hash.slice(1));
 const line=(box,pts,o)=>{const W=Math.max(300,$(box).clientWidth||640),T=o.h||230,L=66,R=W-16,B=T-34,x0=o.x[0],x1=o.x[1],lo=Math.log10(o.y[0]),hi=Math.log10(o.y[1]),px=o.log?d=>L+Math.log(d/x0)/Math.log(x1/x0)*(R-L):d=>L+(d-x0)/(x1-x0)*(R-L),py=v=>B-(Math.log10(Math.max(v,o.y[0]))-lo)/(hi-lo)*(B-12);
@@ -257,6 +270,16 @@ const wallet=()=>{$('mineKey').hidden=!mine;if(!mine)return;const q=queue(S,0),r
   const lead=mine.made?'An invented wallet, to show how this works: 1,000 alpha in each of eight subnets. ':'',rest=root?` It also has ${tao(root)} TAO on the root network, which is never in line.`:'';
   $('walletSay').innerHTML=!r.length?`<p class="lead">${root?`This wallet holds no subnet tokens.${rest}`:'No stake found at this address. If it is a hotkey, try the coldkey that owns it.'}</p>`:`<div class="big">${near.length} of ${r.length}</div><p class="lead">${lead}${near.length?`${near.length===1?'One holding is':near.length+' holdings are'} in the 20 subnets nearest the exit. Selling ${near.length===1?'it':'them'} now would bring about ${small(sum(near,'sell'))} TAO. If ${near.length===1?'it was':'they were'} removed instead, the payout would be about ${small(sum(near,'paid'))} TAO.`:'Nothing in this wallet is in the 20 subnets nearest the exit.'}${rest}</p>`;
   $('holding').innerHTML=r.length?`<table><thead><tr><th class="l">Subnet</th><th>Place in line</th><th>Alpha held</th><th>TAO if sold</th><th>TAO if removed</th><th>Change</th></tr></thead><tbody>${r.map(x=>`<tr><td class="l">${esc(nice(x.i))} (${S.id[x.i]})</td><td>${x.k===Infinity?'protected':nth(x.k)}</td><td>${tao(x.a)}</td><td>${x.sell?small(x.sell):'no market yet'}</td><td>${small(x.paid)}</td><td${x.sell&&x.paid<x.sell*.8?' class="bad"':''}>${x.sell?`${x.paid<x.sell?'−':'+'}${Math.abs(Math.round((x.paid/x.sell-1)*100))}%`:'–'}</td></tr>`).join('')}</tbody></table><p class="dim" style="margin-top:12px">Both columns use the pools as they are now. The sold figure counts how far your own sale would push the price, but not fees. A removal pays from whatever is in the pool on that day, so both will change. This is not advice to sell or hold.</p>`:''};
+// Trading one subnet up or down the line.
+let pushing=null,pushedId=0;
+const shove=()=>{const i=chosen,week=7*DAY,off=S.started[i]===null||safe(S,i,week);$('shove').hidden=off;if(off)return;const P=pushing=pusher(S,i,week),n=P.line.length+1;if(pushedId!==S.id[i]){pushedId=S.id[i];$('push').value=0}
+  P.start=P.at(0);const m=Math.min(n,Math.max(12,P.at(.4*S.tao[i])+2));if($('rail').children.length!==m)$('rail').innerHTML='<i></i>'.repeat(m);$('bars').textContent=m<n?`Each bar is one of the first ${m} places in line, with the exit on the left.`:'Each bar is a place in line, with the exit on the left.';P.most=Math.min(.4*S.tao[i],proceeds(S,i,S.held[i]));push()};
+const push=()=>{const i=chosen,P=pushing,v=+$('push').value/1000,x=Math.sign(v)*Math.abs(v)**3*(v<0?P.most:.4*S.tao[i]),k=P.at(x),cash=y=>`${tao(y)} TAO${S.dollar?` (about $${num(y*S.dollar)})`:''}`,me=esc(nice(i));
+  $('rail').querySelector('.me')?.classList.remove('me');$('rail').children[k-1].className='me';
+  const up=P.start<21&&[1,3,5,10].map(m=>P.start-1+m).filter(m=>m<=P.line.length).map(m=>[m+1,P.climb(m)]).find(([,y])=>y>=.05&&y<Infinity),first=esc(nice(P.line[0]));
+  $('shoveSay').innerHTML=x===0?`Left alone for a week, ${me} would be ${nth(k)} in line.${up?` Buying with ${cash(up[1])} would make it ${nth(up[0])}.`:''}`
+    :`${x>0?'Buying with':'Selling for'} ${cash(Math.abs(x))} and holding the price there for a week ${k===P.start?`leaves ${me} ${nth(k)} in line`:`moves ${me} from ${nth(P.start)} to ${nth(k)} in line`}.${P.start===1&&k>1?` ${first} would be first instead.`:k===1&&P.start>1?` It takes that place from ${first}.`:''}`};
+$('push').addEventListener('input',()=>pushing&&push());
 // The card for other sites. Each tick is a subnet that can be removed, in order; the tall one is this subnet.
 const card=i=>{const q=queue(S,0),k=q.indexOf(i),ends=when(S.born[i]+S.immunity-S.block),seven=needed(S,i,7*DAY),early=soonest(S),short=t=>date(t,{day:'numeric',month:'short',year:'numeric'}),u=new URL(location.href);u.search='';u.hash=S.id[i];
   const place=k<0?`Protected as a newcomer until ${short(ends)}`:k?`${nth(k+1)} of ${q.length} in line to be removed`:'First in line to be removed',why=k<0?'':S.started[i]===null?'It has not started trading.':!k?'':seven===Infinity?'No amount of selling puts it first within 7 days.':seven<.005?'It would be first within 7 days if nobody sold.':`${tao(seven)} TAO of selling, held for 7 days, would put it first.`;

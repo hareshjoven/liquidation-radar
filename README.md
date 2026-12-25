@@ -19,6 +19,8 @@ Other tools list the subnets most at risk today. This page adds what we could no
 - **A time slider.** It runs the chain's own slow-price formula forward up to 60 days, subnet by subnet, and shows who would be first on
   each date if market prices held. It is a what-if, not a forecast: on past removals it did no better than today's order.
 - **The margin in TAO.** For any subnet: how much selling, held down for how many days, would put it first in line.
+- **Push it yourself.** Drag a slider to buy or sell any subnet's token and watch its place in line move, with the cost in TAO and dollars. It uses
+  the pool's own pricing rule, and says how little buying would lift a subnet past the next one.
 - **The payout against the price.** What each token would be paid if its subnet were removed now, next to what it trades for.
 - **The earliest possible date, and what it would cost.** The cheapest way to fill the free places and trigger the first removal, solved by working
   backwards over price and time.

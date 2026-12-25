@@ -64,6 +64,29 @@ class Rules(unittest.TestCase):
         self.assertEqual(subnets.needed(net, 2, 10)[2], np.inf)
         self.assertEqual(subnets.needed(net, 3, 10)[2], np.inf)
 
+    def test_a_push_keeps_the_pool_rule(self):
+        for quote in (0.5, 0.4):
+            net = network(quote=np.full(4, quote))
+            for tao in (300.0, -300.0):
+                price = subnets.pushed(net, 1, tao)
+                alpha = (1 - quote) / quote * (net.tao[1] + tao) / price
+                self.assertAlmostEqual(alpha ** (1 - quote) * (net.tao[1] + tao) ** quote, net.alpha[1] ** (1 - quote) * net.tao[1] ** quote, places=5)
+            self.assertAlmostEqual(subnets.sale(net, 1, subnets.pushed(net, 1, -300.0))[1], 300)
+
+    def test_selling_and_buying_reach_exactly_the_places_they_promise(self):
+        net = network(immunity=10_000)
+        got = subnets.needed(net, 1, 5000)[2]
+        self.assertEqual(subnets.place(net, 1, -got * 1.001, 5000), (1, 1))
+        self.assertEqual(subnets.place(net, 1, -got * 0.999, 5000), (2, 0))
+        for others in (1, 2):
+            tao = subnets.climb(net, 0, others, 5000)
+            self.assertGreater(tao, 0)
+            self.assertEqual([subnets.place(net, 0, tao * x, 5000)[0] for x in (0.999, 1.001)], [others, others + 1])
+        self.assertEqual(subnets.climb(net, 1, 1, 5000), 0)
+        self.assertEqual(subnets.climb(net, 0, 3, 5000), np.inf)
+        self.assertEqual(subnets.climb(net, 3, 1, 5000), np.inf)
+        self.assertEqual(subnets.climb(network(slow=np.array([0.0001, 0.9, 0.9, 0])), 0, 1, 10), np.inf)
+
     def test_payout_counts_the_pool_only_for_newer_subnets(self):
         got = subnets.payout(network())
         self.assertAlmostEqual(got[0], 1000 / 200_000)

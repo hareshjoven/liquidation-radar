@@ -8,5 +8,6 @@ const out = vm.runInNewContext(`${math};(() => {
   return { s, price: every.map(i => spot(s, i)), payout: every.map(i => payout(s, i)), lock: ask.blocks.map(b => lock(s, b)), soonest: soonest(s),
     accounts: ask.addresses.map(account), stakes: ask.stakes.map(x => [...stakes(x)]), sold: every.map(i => proceeds(s, i, ask.sold[i])),
     ahead: ask.blocks.map(b => every.map(i => ahead(s, i, b))), queue: ask.blocks.map(b => queue(s, b).map(i => s.id[i])),
+    push: ask.push.map(([i, x, b]) => pusher(s, i, b).at(x)), climb: ask.climb.map(([i, n, b]) => safe_(pusher(s, i, b).climb(n))),
     needed: ask.blocks.map(b => every.map(i => safe_(needed(s, i, b)))) } })()`, { D, ask, TextDecoder, TextEncoder, Uint8Array });
 console.log(JSON.stringify(out));

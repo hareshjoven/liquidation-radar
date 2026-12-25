@@ -150,6 +150,30 @@ def needed(net: Network, i: int, blocks: float) -> tuple[float, float, float]:
     return (float(min(price, net.price[i])), *sale(net, i, price))
 
 
+def pushed(net: Network, i: int, tao: float) -> float:
+    """The market price once `tao` has gone into the pool by buying, or come out of it by selling (below zero). Fees are left out."""
+    return net.price[i] * (1 + tao / net.tao[i]) ** (1 / (1 - net.quote[i]))
+
+
+def place(net: Network, i: int, tao: float, blocks: float) -> tuple[int, int]:
+    """Subnet i's place in line after `blocks` if that trade is made now and its price holds, and which subnet is first then."""
+    price = net.price.copy()
+    price[i] = pushed(net, i, tao)
+    line = queue(net, net.block + blocks, ahead(net, blocks, price))
+    return int(np.flatnonzero(line == i)[0]) + 1, int(line[0])
+
+
+def climb(net: Network, i: int, places: int, blocks: float) -> float:
+    """Least buying, in TAO, that puts `places` others ahead of subnet i in line after `blocks`. Infinite if no price does."""
+    others = ~net.protected(net.block + blocks)
+    others[i] = False
+    if np.isnan(net.started[i]) or places > others.sum():
+        return np.inf
+    keep = carry(net, blocks)[i]
+    price = (np.sort(ahead(net, blocks)[others])[places - 1] - keep * net.slow[i]) / (1 - keep)
+    return np.inf if price > 1 else float(net.tao[i] * (max(price / net.price[i], 1) ** (1 - net.quote[i]) - 1))
+
+
 def payout(net: Network) -> np.ndarray:
     """TAO paid for each alpha if the subnet were removed now, or zero where nobody holds any. The chain sells the shared funds' alpha into the pool first."""
     alpha = net.alpha + net.basket

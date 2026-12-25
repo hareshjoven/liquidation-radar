@@ -52,7 +52,9 @@ class Page(unittest.TestCase):
     def setUpClass(cls):
         saved = json.loads(gzip.decompress(CHAIN.read_bytes()))
         cls.sold = [0.0 if v is None else v * rng.choice([0, 1e-6, 1e-3, 0.1, 1, 5]) for v in saved["record"]["alpha"]]
-        more = {"blocks": BLOCKS, "addresses": [address(k) for k in KEYS] + WRONG, "stakes": [stake_list(r) for r in STAKES], "sold": cls.sold}
+        cls.pushes = [(i, rng.choice([-0.3, -0.03, -0.001, 0, 0.001, 0.01, 0.1, 1]) * saved["record"]["tao"][i], rng.choice(BLOCKS[1:])) for i in range(len(cls.sold)) for _ in range(4)]
+        cls.climbs = [(i, rng.randrange(1, 60), rng.choice(BLOCKS[1:])) for i in range(len(cls.sold)) for _ in range(4)]
+        more = {"push": cls.pushes, "climb": cls.climbs, "blocks": BLOCKS, "addresses": [address(k) for k in KEYS] + WRONG, "stakes": [stake_list(r) for r in STAKES], "sold": cls.sold}
         run = subprocess.run(["node", "tests/subnet_math.js", str(PAGE)], input=json.dumps(saved["raw"] | more), capture_output=True, encoding="utf8", check=True)
         cls.page, cls.rec = json.loads(run.stdout), saved["record"]
         r, a = cls.rec, lambda x: np.array([np.nan if v is None else v for v in x], float)
@@ -79,6 +81,17 @@ class Page(unittest.TestCase):
             self.assertEqual(p["queue"][k], n.netuid[subnets.queue(n, n.block + b, slow)].tolist())
             sold = [subnets.needed(n, i, b)[2] for i in range(n.count)]
             np.testing.assert_allclose(p["needed"][k], [-1 if v == np.inf else v for v in sold], rtol=1e-4, atol=1e-4)
+
+    def test_a_push_lands_where_python_says(self):
+        n, seen = self.net, set()
+        for (i, tao, b), got in zip(self.pushes, self.page["push"], strict=True):
+            if not n.protected(n.block + b)[i]:
+                self.assertEqual(got, subnets.place(n, i, tao, b)[0], (i, tao, b))
+                seen.add(got)
+        self.assertGreater(len(seen), 20)
+        for (i, others, b), got in zip(self.climbs, self.page["climb"], strict=True):
+            want = subnets.climb(n, i, others, b)
+            self.assertAlmostEqual(got, -1 if want == np.inf else want, delta=1e-4 * max(1, abs(got)))
 
     def test_a_wallet_address_is_read_or_refused(self):
         self.assertEqual(self.page["accounts"], ["0x" + k.hex() for k in KEYS] + [None] * len(WRONG))
