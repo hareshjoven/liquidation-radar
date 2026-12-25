@@ -43,6 +43,13 @@ class Rules(unittest.TestCase):
             r["price"]["0"] = 0.1  # three of six end further away than they began
         self.assertFalse(rt.way(worse, states)["passes"])
 
+    def test_which_side_moved(self):
+        r = past(paid=0.8, last=0.8, start=0.4)
+        out = rt.moves([r], {rt.name(r): {"30": state()}})  # price 0.4 to 0.8, payout 0.8 to 0.8
+        self.assertEqual((out["above"]["count"], out["below"]["count"]), (1, 0))
+        self.assertAlmostEqual(out["above"]["price"], 1.0)
+        self.assertAlmostEqual(out["above"]["payout"], 0.0)
+
     def test_removals_seen_before_are_not_scored(self):
         old, seen, new = past(n=1), past(n=26), past(paid=0.2, n=3, newer=True)
         seen["paid_until"] = 8123781
