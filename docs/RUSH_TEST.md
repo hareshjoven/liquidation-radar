@@ -39,3 +39,10 @@ If test 1 passes and test 2 fails, the last price was near the payout for some o
 That newer subnets paid less than the price follows from arithmetic: their payout is always below the price. Only how far below is news.
 
 Each test is computed once and reported either way. Nothing here says that anybody made money: a gap that closes on average can still open for one subnet.
+
+## Added a few minutes later, before any earlier state was read
+
+The chain started to keep a running total of staked tokens in 2026, so most of the older removals have none 30 days before and test 2 would lose them. For
+those the staked total is estimated: the tokens outside the pool at that block (`SubnetAlphaOut`, always kept), times the staked part of them on the day of
+the removal. The shared funds did not exist then and count as nothing. Test 2 is scored on all older removals this way, and also shown for the ones with a real
+running total alone. Where both exist, we report how far the estimate is from the real total.
