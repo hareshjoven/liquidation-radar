@@ -101,6 +101,8 @@ We wrote the tests down before seeing the results, and we publish them either wa
 | Hourly odds beat two simple baselines | **Running.** Scored once, after 17 January 2027. [Rules](docs/PREREGISTRATION.md) |
 | Subnet 123's sealed forecasts improve on ours | **Running.** Scored once, after 17 January 2027. [Rules](docs/MINERS_TEST.md) |
 | The removal rule names the right subnet one block before | **Held.** 68 of 68 past removals |
+| What a removal pays: the first rule we wrote | **Failed.** Right within 0.1% in 1 of 68 past removals. We had misread which tokens count. [Result](docs/PAYOUT_CHECK_RESULT.md) |
+| What a removal pays: the rule on the page, one block before | **Held.** 58 of 61, and it needed 58 to pass. Written before those 61 were compared. [Result](docs/PAYOUT_CHECK_RESULT.md) |
 | The registration price formula is exact | **Held.** 36 of 36 that can be checked; 4 can't |
 | Carrying slow prices forward names it 7 to 30 days before, better than today's order | **No.** 23 of 68 against 22 a week before, and no clear lead at any distance. The page leads with today's order. [Result](docs/SUBNET_BACKTEST_RESULT.md) |
 
