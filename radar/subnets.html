@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Which subnet falls next?</title>
+<link rel="preconnect" href="https://rpc.blockmachine.io" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap" media="print" onload="this.media='all'">
@@ -253,9 +254,13 @@ const status=t=>{$('state').textContent=t||(live?`Live. Bittensor block ${num(S.
 const show_all=keep=>{const id=keep||S.id[queue(S,0)[1]];chosen=Math.max(0,S.id.indexOf(id));size();scale();shown=shown.length===S.id.length?shown:[];fill();tell();settle();pick(chosen);pay();front();buyers();wallet();status();if($('all').closest('details').open)table();
   $('proof').textContent=`Every number comes from Bittensor's own storage at block ${num(S.block)}. Your browser asks the public endpoints ${D.urls.map(u=>new URL(u).hostname).join(' and ')} directly; nothing passes through a server of ours. The rules are the chain's own: get_network_to_prune, moving_price_step and get_network_lock_cost.`};
 
-const ask=async(url,method,params)=>{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:1,jsonrpc:'2.0',method,params}),signal:AbortSignal.timeout(25000)}),j=await r.json();if(j.error)throw Error(j.error.message);return j.result};
-const read=async()=>{for(const url of D.urls)try{const head=await ask(url,'chain_getFinalizedHead',[]),h=await ask(url,'chain_getHeader',[head]),ks=[...keys(D.keys,D.top).keys()],r=await ask(url,'state_queryStorageAt',[ks,head]);
-    const s=decode(r[0].changes,D.keys,D.top,parseInt(h.number,16),Math.floor(Date.now()/1e3));if(s.id.length<50)throw Error('too few subnets');return s}catch(e){console.warn(url,e.message)}return null};
+const ask=async(url,method,params,signal=AbortSignal.timeout(25000))=>{const r=await fetch(url,{method:'POST',headers:{'content-type':url===D.urls[0]?'text/plain':'application/json'},body:JSON.stringify({id:1,jsonrpc:'2.0',method,params}),signal}),j=await r.json();if(j.error)throw Error(j.error.message);return j.result};
+// The block's number is stored on the chain too, so one request brings everything. The first server takes plain text, which saves the browser a permission check.
+const reading=async(url,signal)=>{const at='0x26aa394eea5630e07c48ae0c9558cef702a5c1b19ab7a04f536c519aca4983ac',r=await ask(url,'state_queryStorageAt',[[at,...keys(D.keys,D.top).keys()]],signal),got=r[0].changes,s=decode(got,D.keys,D.top,number(got.find(x=>x[0]===at)?.[1]),Math.floor(Date.now()/1e3));if(s.id.length<50||!s.block)throw Error('too few subnets');return s};
+// A server that fails or is slow doesn't hold anyone up: the next one is asked as well, and the first good answer wins.
+const read=()=>new Promise(done=>{const stop=new AbortController,all=AbortSignal.any?AbortSignal.any([stop.signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000);let next=0,open=0,timer=0;
+  const go=()=>{clearTimeout(timer);if(next>=D.urls.length)return open||done(null);const url=D.urls[next++];open++;timer=setTimeout(go,4000);
+    reading(url,all).then(s=>{clearTimeout(timer);next=9;done(s);stop.abort()}).catch(e=>{open--;if(!stop.signal.aborted){console.warn(url,e.message);go()}})};go()});
 let busy=false,stamp=0;const refresh=async()=>{if(busy)return;busy=true;status('Reading Bittensor…');const s=await read();if(s){S=s;live=true;stamp=Date.now();show_all(kept)}else status(`Couldn't reach Bittensor. Showing the ${live?'last':'saved'} reading, block ${num(S.block)}`);busy=false};
 
 /*OPENER*/
