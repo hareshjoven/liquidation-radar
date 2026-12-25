@@ -33,6 +33,9 @@ async function film(){
   await say('It\\u2019s a what-if. On past removals, it did no better than today\\u2019s order.');
   await show('#one');const who=need(text('#needText'),/make (.+?) first in line/)[0];await point('#need');
   await say('How safe is one subnet? Selling worth '+text('#need')+', held down for '+need(text('#needText'),/held down for (\\d+ days?)/)[0]+', would put '+who+' first in line.',600);
+  await show('#shove',90);const bar=$('#push'),slide=async(to,ms)=>{const from=+bar.value;await point(bar);await tween(ms,k=>{bar.value=from+(to-from)*k;bar.dispatchEvent(new (W().Event)('input',{bubbles:true}))})};
+  await slide(-1000,1800);await say('Or push it yourself. Sell, and it slides towards the exit.');
+  await slide(500,2200);await say('Buy, and it climbs away. This is the chain\\u2019s own arithmetic, if nobody else trades.');await slide(0,600);
   $('#own').open=true;await sleep(300);await show('#own');await point('#tag');await say('A subnet team can put this live card on its own site with one line of code.');$('#own').open=false;
   await show('#mine');await press('#sample');await sleep(500);
   await say('Paste a wallet address to see which of its subnets are near the exit, and what each would pay out. This one is invented.');
