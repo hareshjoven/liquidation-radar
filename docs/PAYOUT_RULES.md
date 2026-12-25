@@ -94,6 +94,8 @@ holder's balance changes, so nothing runs in the background. Tokens above the lo
   of that. What miners and validators newly earn in those weeks would still count as recent.
 - It doesn't help against somebody who sees a removal coming more than a week or two ahead, though they then carry the price risk until then.
 
+The rule is written up as a [draft proposal](../proposal/BIT-draft.md) for Bittensor's own process, with its arithmetic in Rust. It has not been submitted.
+
 ## Measured
 
 On today's subnets, with each pool's own weights, the validators' shared funds and the chain's own tokens included, and with every open loan settled as the chain settles it (block 9,799,732,

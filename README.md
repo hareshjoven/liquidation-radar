@@ -27,7 +27,7 @@ Other tools list the subnets most at risk today. This page adds what we could no
   them first in line: the fear feeds itself. We found nobody who had worked this out; [the proof](docs/EXIT_RUSH.md) is one page.
 - **Why no simple payout rule can fix that.** The chain has used two rules. One rewards people who buy just before a removal, the other makes holders race
   to sell. We [proved](docs/PAYOUT_RULES.md) that no rule which looks only at the pool can avoid both, and give one that undoes
-  the last week's buying first and does better than both. Switch between the three on the page and watch every subnet cross the line.
+  the last week's buying first and does better than both. It is written up as a [draft proposal](proposal/BIT-draft.md). Switch between the three on the page and watch every subnet cross the line.
 - **Who has borrowed against each subnet.** Since December 2026 Bittensor has shorts and longs of its own. The page shows them as a share of each pool and settles them before
   it works out a payout, as the chain does. Leaving them out gives a payout that is more than 1% off in 38 of today's subnets.
 - **The earliest possible date, and what it would cost.** The cheapest way to fill the free places and trigger the first removal, solved by working
@@ -135,6 +135,7 @@ from the page itself (needs Edge or Chrome, and ffmpeg).
 | `radar/subnets.py` | The removal queue, slow price, selling needed, payout and registration cost |
 | `radar/lending.py` | Bittensor's own shorts and longs, and what they settle for at a removal |
 | `radar/payout_rules.py` | The two payout rules the chain has used, and ours |
+| `proposal/` | Our rule as a draft proposal to Bittensor, with its arithmetic in Rust. Not submitted |
 | `radar/evidence.py`, `evidence/` | The forecast logs, the exact code writing them, and a check that neither was changed |
 | `radar/timelock.py`, `radar/opener.js` | Opens drand-sealed files, in Python and in the browser |
 | `radar/miners.py`, `radar/miners_score.py` | The hourly log of subnet 123's forecasts and its one-time test |
