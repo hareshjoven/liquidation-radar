@@ -1,3 +1,4 @@
+import gzip
 import json
 import shutil
 import subprocess
@@ -8,17 +9,17 @@ import numpy as np
 
 from radar import subnets
 
-PAGE, RAW, RECORD = Path("dashboard/subnets.html"), Path("data/subnets/raw.json"), Path("data/subnets/record.json")
+PAGE, CHAIN = Path("dashboard/subnets.html"), Path("tests/fixtures/subnets.json.gz")
 BLOCKS = [0, 3600, 50_400, 216_000, 432_000]
 
 
-@unittest.skipUnless(shutil.which("node") and PAGE.exists() and RAW.exists(), "needs node and a built page")
+@unittest.skipUnless(shutil.which("node") and PAGE.exists(), "needs node and a built page")
 class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        saved = json.loads(RAW.read_text())
-        run = subprocess.run(["node", "tests/subnet_math.js", str(PAGE)], input=json.dumps(saved | {"blocks": BLOCKS}), capture_output=True, encoding="utf8", check=True)
-        cls.page, cls.rec = json.loads(run.stdout), json.loads(RECORD.read_text())["record"]
+        saved = json.loads(gzip.decompress(CHAIN.read_bytes()))
+        run = subprocess.run(["node", "tests/subnet_math.js", str(PAGE)], input=json.dumps(saved["raw"] | {"blocks": BLOCKS}), capture_output=True, encoding="utf8", check=True)
+        cls.page, cls.rec = json.loads(run.stdout), saved["record"]
         r, a = cls.rec, lambda x: np.array([np.nan if v is None else v for v in x], float)
         cls.net = subnets.Network(r["block"], r["limit"], r["immunity"], r["gap"], r["last"], r["lastBlock"], r["fall"], r["min"], r["weight"], r["fresh"], a(r["id"]).astype(int), r["name"],
                                   a(r["tao"]), a(r["alpha"]), a(r["held"]), a(r["protocol"]), a(r["quote"]), a(r["slow"]), a(r["born"]), a(r["started"]), a(r["halving"]), r["dollar"])

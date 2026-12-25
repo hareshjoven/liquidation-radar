@@ -87,14 +87,26 @@ def locks(count: int = 40) -> None:
             path.write_text(json.dumps([number(found[k]) for k in ks]))
         return json.loads(path.read_text())
 
-    for r in rows:
-        last, fall, least, issued, since = look(r["taken"] - 1)
+    # Registrations usually pay some 20 blocks before they get their number. The state just before that says when and how much.
+    before = [look(r["taken"] - 1) for r in rows]
+    late = [r["taken"] - b[4] < 100 for r, b in zip(rows, before)]
+    for i, r in enumerate(rows):
+        last, fall, least, issued, since = before[i]
+        at, paid = r["taken"], look(r["taken"])[0]
+        if late[i]:
+            at, paid = since, last
+            earlier = before[i + 1] if late[i + 1:i + 2] == [True] else look(at - 1)
+            last, since = earlier[0], earlier[4]
+        elif paid == last:
+            out.append({"taken": r["taken"], "said": None})  # the chain wrote the price down later and never stored the payment's block
+            continue
         fall = int(fall * reward(issued / 1e9))
-        out.append({"taken": r["taken"], "said": max(2 * last - last // fall * (r["taken"] - since), least) / 1e9, "paid": look(r["taken"])[0] / 1e9, "waited": r["taken"] - since})
+        out.append({"taken": r["taken"], "said": max(2 * last - last // fall * (at - since), least) / 1e9, "paid": paid / 1e9, "at": at, "waited": at - since})
         print(out[-1], flush=True)
-    right = sum(abs(x["said"] / x["paid"] - 1) < 1e-6 for x in out)
-    (ROOT / "lock.json").write_text(json.dumps({"checked": right, "tried": len(out), "rows": out}))
-    print(f"{right} of {len(out)} exact")
+    known = [x for x in out if x["said"]]
+    right = sum(x["said"] == x["paid"] for x in known)
+    (ROOT / "lock.json").write_text(json.dumps({"checked": right, "tried": len(known), "unknown": len(out) - len(known), "rows": out}))
+    print(f"{right} of {len(known)} exact, {len(out) - len(known)} without a stored payment block")
 
 
 def main():

@@ -20,6 +20,14 @@ class Evidence(unittest.TestCase):
         for name, want in RULES.items():
             self.assertEqual(evidence.sha((evidence.HERE / "docs" / name).read_bytes()), want, name)
 
+    def test_past_subnet_checks_say_what_the_readme_says(self):
+        load = lambda name: json.loads((evidence.OUT / "subnets" / name).read_text())
+        pushed = [r for r in load("handovers.json") if r.get("rank") is not None]
+        self.assertEqual((len(pushed), sum(r["rank"] == 1 for r in pushed)), (68, 68))
+        prices = load("prices.json")
+        known = [r for r in prices["rows"] if r["said"]]
+        self.assertEqual((len(known), sum(r["said"] == r["paid"] for r in known), prices["unknown"]), (36, 36, 4))
+
     def test_an_edited_entry_is_caught(self):
         real = evidence.OUT
         with tempfile.TemporaryDirectory() as folder:

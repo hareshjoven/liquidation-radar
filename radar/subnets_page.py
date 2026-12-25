@@ -112,7 +112,7 @@ def build(saved: bool = False) -> None:
         (ROOT / "raw.json").write_text(json.dumps({"block": net.block, "changes": raw(chain, k)}))
     checked = ROOT / "lock.json"
     if checked.exists():
-        data["cost"] |= {k: v for k, v in json.loads(checked.read_text()).items() if k in ("checked", "tried")}
+        data["cost"] |= {k: v for k, v in json.loads(checked.read_text()).items() if k in ("checked", "tried", "unknown")}
     page = (HERE / "subnets.html").read_text(encoding="utf8")
     style = re.search(r"<style>(.*?)</style>", (HERE / "dashboard.html").read_text(encoding="utf8"), re.S)[1]
     text = json.dumps(data | {"past": past(), "sealed": sealed(), "beacon": miners.DRAND, "risk": subnet_feeds.RISK}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")

@@ -28,6 +28,10 @@ All 160 places are read in one request of about 1,700 storage keys. The page sta
 **The check against the past.** We walked back through every subnet number that changed hands since block 6,573,966. Of 83 registrations, 68 pushed a
 subnet out. Asked one block before each removal, the rule named the right subnet all 68 times.
 
+**The price rule.** We checked the last 40 registrations. For 36 the chain stored when they paid, and our formula gave the exact price for all 36, across
+three settings of the price schedule. The other 4 can't be checked. Our first try matched only 15 of 40, because it looked at the block where a subnet
+gets its number and most pay about 20 blocks before that. The formula didn't change; the block did.
+
 ### Bittensor subnets it uses
 
 - **Subnet 19 (blockmachine)** serves the chain data. The page asks its public endpoint first and falls back to the official ones. On 24 December 2026
@@ -64,6 +68,7 @@ We wrote the tests down before seeing the results, and we publish them either wa
 | Hourly odds beat two simple baselines | **Running.** Scored once, after 17 January 2027. [Rules](docs/PREREGISTRATION.md) |
 | Subnet 123's sealed forecasts improve on ours | **Running.** Scored once, after 17 January 2027. [Rules](docs/MINERS_TEST.md) |
 | The removal rule names the right subnet one block before | **Held.** 68 of 68 past removals |
+| The registration price formula is exact | **Held.** 36 of 36 that can be checked; 4 can't |
 | Our projection names it 7 to 30 days before, better than today's order | **Running.** [Rules](docs/SUBNET_BACKTEST.md) |
 
 ## Run it

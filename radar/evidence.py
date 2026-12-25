@@ -9,6 +9,7 @@ from .rpc import ROOT
 HERE = Path(__file__).resolve().parent.parent
 OUT = HERE / "evidence"
 LOGS = {"first-log": ("v1", "forward/ledger.jsonl"), "second-log": ("v3", "forward_pools/ledger.jsonl"), "miners": ("miners", "miners/log.jsonl")}
+PAST = {"handovers.json": "handovers.json", "prices.json": "lock.json", "prices-first-check.json": "lock-first-check.json"}
 sha = lambda data: hashlib.sha256(data).hexdigest()
 
 
@@ -40,6 +41,9 @@ def main():
         text = (ROOT / "data" / log).read_bytes().replace(b"\r\n", b"\n")
         (OUT / name / "log.jsonl").write_bytes(text[:text.rfind(b"\n") + 1])
         print(name, check(name), "entries")
+    (OUT / "subnets").mkdir(exist_ok=True)
+    for name, saved in PAST.items():
+        shutil.copyfile(ROOT / "data" / "subnets" / saved, OUT / "subnets" / name)
 
 
 if __name__ == "__main__":
