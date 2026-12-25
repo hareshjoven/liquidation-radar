@@ -4,6 +4,8 @@ import json
 import shutil
 from pathlib import Path
 
+import pandas as pd
+
 from .rpc import ROOT
 
 HERE = Path(__file__).resolve().parent.parent
@@ -44,6 +46,11 @@ def main():
     (OUT / "subnets").mkdir(exist_ok=True)
     for name, saved in PAST.items():
         shutil.copyfile(ROOT / "data" / "subnets" / saved, OUT / "subnets" / name)
+    (OUT / "distance").mkdir(exist_ok=True)
+    past = ROOT / "data" / "distance"
+    rows = [json.loads(p.read_text()) for p in (past / "rows").glob("*.json")]
+    pd.DataFrame(rows).sort_values("block").to_csv(OUT / "distance" / "books.csv", index=False, lineterminator="\n")
+    (OUT / "distance" / "result.json").write_bytes((past / "result.json").read_bytes().replace(b"\r\n", b"\n"))
 
 
 if __name__ == "__main__":

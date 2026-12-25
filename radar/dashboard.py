@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import score
+from . import distance_test, score
 from .hourly import FORWARD
 from .rpc import ROOT
 
@@ -20,6 +20,7 @@ NAMES = {"aave_v3": "Aave v3"} | {f"comet_{m}": f"Compound {n}" for m, n in
                                   (("usdc", "USDC"), ("usdt", "USDT"), ("usds", "USDS"), ("weth", "WETH"),
                                    ("wsteth", "wstETH"), ("wbtc", "WBTC"))}
 RACE = ROOT / "data" / "race" / "result.json"
+DISTANCE = ROOT / "data" / "distance" / "result.json"
 EXTRA = {"race": RACE, "nearest": ROOT / "data" / "nearest.json", "board": ROOT / "data" / "board.json",
          "films": ROOT / "data" / "replay" / "playback.json"}
 FIRST = {"last", "board", "nearest"}
@@ -86,6 +87,11 @@ def collect() -> dict:
         h3 = json.loads(H3.read_text())
         out["h3"] = {k: h3[k] for k in ("all", "by_day", "hours")}
     out |= {k: json.loads(path.read_text()) for k, path in EXTRA.items() if path.exists()}
+    if DISTANCE.exists():
+        tested = json.loads(DISTANCE.read_text())["target_50m"]
+        rows = pd.DataFrame([json.loads(p.read_text()) for p in sorted((DISTANCE.parent / "rows").glob("*.json"))])
+        out["distance"] = {"books": tested["books"], "rho": tested["rho"], "auc": tested["auc"], "fifths": distance_test.fifths(rows),
+                           "means": tested["year"]["means_something"], "more": tested["year"]["says_more"]}
     out["board"] = slim(out["board"]) | {"who": [[short(u), NAMES[p]] for u, p in out["board"]["who"]]}
     if "films" in out:
         out["films"] = [slim_film(f) for f in out["films"]]

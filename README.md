@@ -66,6 +66,7 @@ We wrote the tests down before seeing the results, and we publish them either wa
 | --- | --- |
 | A "reproduction number" for liquidations beats simple counting | **Failed and dropped.** Median error 7.13 against 1.58. [Details](docs/H3_RESULT.md) |
 | A race between the price and the borrower predicts liquidations better than four rivals | **No.** Its leads were too small to be sure of, and a simple correction of our own odds scored better. [Result](docs/RACE_RESULT.md) |
+| When the gentlest crash is small, more is liquidated over the next day | **Yes, but simpler numbers say as much.** Tested once on 275 past days. The 55 with the smallest crash came before 85% of the debt liquidated. [Result](docs/DISTANCE_RESULT.md) |
 | Hourly odds beat two simple baselines | **Running.** Scored once, after 17 January 2027. [Rules](docs/PREREGISTRATION.md) |
 | Subnet 123's sealed forecasts improve on ours | **Running.** Scored once, after 17 January 2027. [Rules](docs/MINERS_TEST.md) |
 | The removal rule names the right subnet one block before | **Held.** 68 of 68 past removals |

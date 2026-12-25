@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import numba
 import numpy as np
@@ -157,10 +158,28 @@ def table() -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("block", ignore_index=True)
 
 
-def main() -> None:
-    t = table()
+def results(t: pd.DataFrame) -> dict:
     calm = t.drop(t.after.nlargest(3).index)
-    result = {"target_50m": score(t), "target_10m": score(t, 10), "target_250m": score(t, 250), "without_three_largest": score(calm)}
+    return {"target_50m": score(t), "target_10m": score(t, 10), "target_250m": score(t, 250), "without_three_largest": score(calm)}
+
+
+def fifths(t: pd.DataFrame, name: str = "year_50") -> list[dict]:
+    """The books in five equal groups, shortest distance first. Added after the test, for the chart."""
+    order = t.sort_values(name, kind="stable", ignore_index=True)
+    return [{"books": len(g), "from": float(g[name].min()), "to": float(g[name].max()), "after": float(g.after.sum()),
+             "big": int((g.after >= 10e6).sum())} for _, g in order.groupby(order.index * 5 // len(order))]
+
+
+def rescore() -> None:
+    folder = Path(__file__).resolve().parent.parent / "evidence" / "distance"
+    fresh = results(pd.read_csv(folder / "books.csv"))
+    same = fresh == json.loads((folder / "result.json").read_text())
+    print("the scores match the published ones" if same else "the scores differ from the published ones")
+    sys.exit(not same)
+
+
+def main() -> None:
+    result = results(table())
     (OUT / "result.json").write_text(json.dumps(result, indent=1))
     print(json.dumps(result, indent=1))
 
@@ -184,4 +203,4 @@ def check() -> None:
 
 
 if __name__ == "__main__":
-    check() if sys.argv[1:] == ["check"] else main()
+    {"check": check, "rescore": rescore}.get("".join(sys.argv[1:]), main)()

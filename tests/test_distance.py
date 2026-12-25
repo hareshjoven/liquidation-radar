@@ -1,4 +1,6 @@
+import json
 import unittest
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -49,6 +51,25 @@ class Score(unittest.TestCase):
         book = Book("aave_v3", 100, 0, [], ["0xA", "0xb"], ["A", "B"], np.array([2.0, 10.0]), *(np.zeros((0, 2)),) * 3)
         taken = pd.DataFrame({"block": [100, 101, 110, 111], "debt": ["0xa", "0xa", "0xb", "0xb"], "debt_raw": ["5000", "3000", "70", "70"]})
         self.assertEqual(distance_test.repaid(taken, book, 100, 110, {"0xa": 3, "0xb": 1}), 3 * 2 + 7 * 10)
+
+    def test_fifths_are_equal_and_in_order(self):
+        t = pd.DataFrame({"year_50": [5.0, 1, 4, 2, 3] * 2, "after": [0, 20e6, 0, 10e6, 0] * 2})
+        got = distance_test.fifths(t)
+        self.assertEqual([(g["books"], g["from"], g["to"], g["after"], g["big"]) for g in got],
+                         [(2, 1, 1, 40e6, 2), (2, 2, 2, 20e6, 2), (2, 3, 3, 0, 0), (2, 4, 4, 0, 0), (2, 5, 5, 0, 0)])
+
+    def test_published_result_follows_from_the_published_books(self):
+        root = Path(__file__).resolve().parent.parent
+        books = pd.read_csv(root / "evidence" / "distance" / "books.csv")
+        result = json.loads((root / "evidence" / "distance" / "result.json").read_text())["target_50m"]
+        for name, x in distance_test.danger(books).items():
+            self.assertAlmostEqual(result["rho"][name]["value"], distance_test.ranked(x) @ distance_test.ranked(books.after.to_numpy()), places=12)
+        first = distance_test.fifths(books)[0]
+        page, words = (root / "docs" / "DISTANCE_RESULT.md").read_text(encoding="utf8"), (root / "README.md").read_text(encoding="utf8")
+        self.assertIn(f"| {first['after'] / books.after.sum():.1%} | {first['big']} |", page)
+        self.assertIn(f"The {first['books']} with the smallest crash came before {first['after'] / books.after.sum():.0%} of the debt liquidated", words)
+        for x in result["rho"].values():
+            self.assertIn(f"{x['value']:+.3f} ({x['interval'][0]:+.3f} to {x['interval'][1]:+.3f})", page)
 
 
 if __name__ == "__main__":

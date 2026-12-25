@@ -55,7 +55,7 @@ th:first-child,td:first-child,.l{text-align:left}tr[data-i]{cursor:default}tr[da
 .bar{display:inline-block;height:10px;border-radius:0 3px 3px 0;background:var(--cool);margin-right:10px;vertical-align:0}
 svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--dim);font:14px Archivo,Arial,sans-serif}
 .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:28px 40px}
-.state{display:inline-flex;gap:8px;align-items:center;font-weight:600;margin-bottom:8px}.state.no{color:var(--bad)}.state.wait{color:var(--dim)}.state.yes{color:var(--good)}
+#claims{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}.state{display:inline-flex;gap:8px;align-items:center;font-weight:600;margin-bottom:8px}.state.no{color:var(--bad)}.state.wait{color:var(--dim)}.state.yes{color:var(--good)}
 .key{display:flex;flex-wrap:wrap;gap:6px 22px;margin:14px 0 20px;font-size:15px}.key i{display:inline-block;width:20px;height:4px;border-radius:2px;margin-right:8px;vertical-align:4px}
 .log{display:grid;grid-template-columns:auto repeat(24,minmax(0,1fr));gap:2px;font-size:13px;line-height:17px;color:var(--dim);align-items:center}
 .log b{font-weight:400;padding-right:10px;white-space:nowrap}.log i{height:9px;background:var(--lift);border-radius:2px}
@@ -321,13 +321,19 @@ const drawn=[],later=(id,f)=>{const go=new IntersectionObserver(e=>{if(!e.some(x
 <div class="key"><span><i style="background:var(--cool)"></i>Recorded</span><span><i style="background:var(--bad)"></i>Missed</span><span><i style="background:var(--lift)"></i>Still to come</span></div>
 </div></section>
 
-<section class="band later" id="race"><div class="in">
+<section class="band later" id="dist"><div class="in">
+<h2>Does a short path mean trouble is close?</h2><p id="distText" style="max-width:75ch"></p><div id="distChart" style="max-width:860px;margin-top:28px"></div>
+<details><summary>Compare it with simpler numbers</summary><div class="wide" id="distTable"></div></details>
+<p class="dim" style="max-width:75ch"><small>The score runs from −1 to 1. Zero means no link with what was liquidated over the next day. The rules were written before the test, and it ran once. The five groups were cut afterwards, for this chart.</small></p>
+</div></section>
+
+<section class="band later deep" id="race"><div class="in">
 <h2 id="raceTitle"></h2><p id="raceText" style="max-width:75ch"></p><div id="raceChart" style="max-width:760px;margin-top:28px"></div>
 <details><summary>See all the numbers</summary><div class="wide" id="raceTable"></div><div class="wide" id="raceCalm" style="margin-top:20px"></div></details>
 <p class="dim" style="max-width:75ch"><small>The score is log loss, a standard way to grade odds. It punishes confident mistakes most. A lead only counts as clear if its whole 95% range is above zero.</small></p>
 </div></section>
 
-<section class="band later deep" id="h3"><div class="in">
+<section class="band later" id="h3"><div class="in">
 <h2>What failed: our cascade model</h2>
 <p>We expected that modelling forced sales, where one liquidation pushes prices down into the next, would beat simply counting positions that crossed the line. The test and its kill rule were written first. The cascade model lost clearly, so we dropped it.</p>
 <div class="key"><span><i style="background:var(--a)"></i>Actually liquidated</span><span><i style="background:var(--b)"></i>Simple count</span><span><i style="background:var(--c)"></i>Cascade model, dropped</span></div>
@@ -337,7 +343,7 @@ const drawn=[],later=(id,f)=>{const go=new IntersectionObserver(e=>{if(!e.some(x
 <details><summary>Show every hour as a table</summary><div class="wide" id="h3Hours"></div></details>
 </div></section>
 
-<section class="band later"><div class="in">
+<section class="band later deep"><div class="in">
 <h2>Where the debt sits</h2><div class="wide" id="markets"></div>
 <h3 style="margin-top:44px">Check it yourself</h3><div id="proof"></div>
 </div></section>
@@ -450,6 +456,7 @@ const race=D.race&&D.race.all;
 $('claims').innerHTML=claim('wait','◷','Not scored yet','Are the live odds any good?',`Scored once, after ${sgt(D.end)}, by rules written before the first record. No accuracy is claimed until then.`)
  +(race?claim(race.pass?'yes':'no',race.pass?'✓':'✕',race.pass?'Passed its test':'Failed its test','Does modelling the owner\'s next move help?',`Tested once on months the model had never seen. Details below.`)
   :claim('wait','◷','Test not run yet','Does modelling the owner\'s next move help?','Our race model asks whether the price or the owner acts first. Its rules are fixed; the result will appear here either way.'))
+ +(D.distance?claim(D.distance.more?'yes':'wait',D.distance.more?'✓':'◐',D.distance.more?'Passed its test':'Half passed','Does a short path mean trouble is close?',`Yes, more was liquidated after days with a short path. ${D.distance.more?'It also beat every simpler number.':'But simpler numbers told us as much.'} Details below.`):'')
  +claim('no','✕','Failed and dropped','Can we model cascades?','It lost to a simple count on past crashes. The numbers are shown below.');
 const H=3600,DAY=24*H,off=8*H,d0=Math.floor((G.first+off)/DAY),d1=Math.floor((D.end+off-1)/DAY),ok=new Set(D.stamps.map(t=>Math.floor(t/H))),h0=Math.floor(G.first/H),h1=Math.floor(G.last/H);
 let cells='<b></b>'+[...Array(24).keys()].map(h=>`<span>${h%6?'':h}</span>`).join('');
@@ -457,6 +464,14 @@ for(let d=d0;d<=d1;d++){cells+=`<b>${when(d*DAY*1e3,'UTC',{day:'numeric',month:'
 $('log').innerHTML=cells;
 $('logText').textContent=`${many(G.records,'record')} so far, ${G.missing.length?many(G.missing.length,'hour')+' missed':'none missed'}. Each row is a day and each cell an hour, Singapore time.`;
 
+if(D.distance){
+  const T=D.distance,F=T.fifths,all=F.reduce((a,x)=>a+x.after,0),big=F.reduce((a,x)=>a+x.big,0),near=F.slice(0,2).reduce((a,x)=>a+x.big,0);
+  $('distText').textContent=`We went back to ${T.books} past days and measured the gentlest crash that would have broken $50M of loans on each. `+(T.means?`When it was short, more tended to be liquidated over the next day. The ${F[0].books} days with the shortest paths came before ${pct(F[0].after/all)} of all the debt liquidated. ${near} of the ${big} days above $10M followed the shortest two fifths. `:'There was no clear link with what was liquidated over the next day. ')+(T.more?'It told us more than every simpler number we tried.':'But simpler numbers did about as well, so we use the path to show where the weak point is, not as a better alarm.');
+  later('dist',()=>{const W=Math.max(300,$('distChart').clientWidth),h=44,l=W<520?96:128,top=Math.max(...F.map(x=>x.after));
+    $('distChart').innerHTML=`<p class="dim" style="margin:0 0 8px">Liquidated over the next day, by the length of the shortest path in typical days. ${F[0].books} days in each row.</p><svg viewBox="0 0 ${W} ${h*F.length}" role="img" aria-label="Debt liquidated after days with short and long paths. The shortest fifth holds most of it.">${F.map((x,i)=>{const w=Math.max(6,x.after/top*(W-l-(W<520?84:190))),y=i*h+8;return`<text x="0" y="${y+19}" style="fill:var(--ink);font-size:16px;font-variant-numeric:tabular-nums">${x.from.toFixed(1)} to ${x.to.toFixed(1)}</text><path fill="var(${i?'--cool':'--a'})" d="M${l} ${y}h${w-4}q4 0 4 4v20q0 4 -4 4h${4-w}z"/><text x="${l+w+8}" y="${y+19}" style="fill:var(--ink);font-size:16px;font-variant-numeric:tabular-nums">${usd(x.after)}${W<520?'':`<tspan style="fill:var(--dim)" dx="8">${many(x.big,'day')} above $10M</tspan>`}</text>`}).join('')}</svg>`});
+  const f=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(2),name={week:'Shortest path, sized by the past week',year:'Shortest path, sized by the past year',before:'Liquidated the day before',calm:'How wild ether was that week',together:'Equal fall in every price',near:'Debt close to its limit'};
+  $('distTable').innerHTML=table(['Number','Score','95% range','Picks out days above $10M'],Object.keys(name).sort((a,b)=>T.rho[b].value-T.rho[a].value).map(k=>[name[k],f(T.rho[k].value),`${f(T.rho[k].interval[0])} to ${f(T.rho[k].interval[1])}`,T.auc[k].toFixed(2)]))+'<p class="dim" style="margin-top:12px"><small>The last column is the area under the ROC curve. 0.5 is a coin toss and 1 is perfect.</small></p>';
+}else $('dist').remove();
 if(D.race){
   const R=D.race.all,calm=D.race.without_three_worst_books,name={race:'Race model',platt:'Our odds, corrected',radar:'Our odds today',boost:'Machine learning',clim:'Past year',gbm:'Random walk'},clear=x=>x[1]>0;
   $('raceTitle').textContent=race.pass?'Modelling the owner helps':'Modelling the owner did not help enough';

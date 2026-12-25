@@ -8,7 +8,9 @@ from radar import evidence
 
 RULES = {"PREREGISTRATION.md": "dab59d02477ac44a034711aa2ab68297b23da9f892941e908bcf92684be31865",
          "RACE_TEST.md": "5f8b70674702acef23adfc560440dd5122b647d193ba263adc7607f4681abc6b",
-         "MINERS_TEST.md": "7f91a8bc65e382099011511a8e99ba61a518e78e5082cbbf4f99ef675bebb155"}
+         "MINERS_TEST.md": "7f91a8bc65e382099011511a8e99ba61a518e78e5082cbbf4f99ef675bebb155",
+         "DISTANCE_TEST.md": "0c6a1beb71a34a27947da7caef363664eedd2cae0702ba37cae83995676541f9",
+         "SUBNET_BACKTEST.md": "6f3c00b436500317a7960089b680d2660f70c67cffc13b59f3a884afe31bf9f6"}
 
 
 class Evidence(unittest.TestCase):
