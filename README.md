@@ -26,6 +26,8 @@ Other tools list the subnets most at risk today. This page adds what we could no
   backwards over price and time.
 - **A card for a subnet's own site.** Any subnet's place in line as a small live card. Copy one line of code from the page. The visitor's browser reads the chain, so it needs no key and
   no server of ours.
+- **News as a feed.** One feed for the whole line and one for each subnet: a new first in line, a place taken, a removal, a newcomer losing its
+  protection. Any feed reader can follow it. A scheduled GitHub job compares the chain with the last published reading, so this needs no server either.
 - **A check against the past.** The removal rule was run one block before every subnet handover we could find.
 
 **Look up a wallet.** Paste an address and the page shows which of its holdings are near the exit, what selling them would bring now, and what a
@@ -127,6 +129,7 @@ from the page itself (needs Edge or Chrome, and ffmpeg).
 | `radar/timelock.py`, `radar/opener.js` | Opens drand-sealed files, in Python and in the browser |
 | `radar/miners.py`, `radar/miners_score.py` | The hourly log of subnet 123's forecasts and its one-time test |
 | `radar/subnet_feeds.py` | Subnet 30's forecasts, subnet 88's portfolios, and customer use on subnets 51 and 64 |
+| `radar/subnet_changes.py`, `.github/workflows/site.yml` | The news feeds, and the job that publishes the pages with them |
 | `radar/subnet_history.py`, `radar/subnet_backtest.py` | Checks against past removals |
 | `radar/aave_v3.py`, `radar/comet.py`, `radar/book.py` | The borrower census |
 | `radar/pools.py`, `radar/forecast.py`, `radar/prob.py` | Prices from on-chain pools, 4,000 simulated paths, odds per position |
