@@ -3,6 +3,9 @@
 Length: about two and three quarter minutes. Screen recording of `dashboard/subnets.html`, 1280 by 720, with a voice over it. Numbers in brackets change with the
 chain, so read them off the page on the day.
 
+`node tools/demo.mjs` records a silent version with captions, about two and a quarter minutes, to `data/preview/demo.mp4`. It drives the
+real page and takes every number in the captions from it, so run it again on the day.
+
 | Time | On screen | Say |
 | --- | --- | --- |
 | 0:00 | Top of the page, live line showing the block number | "Bittensor has 160 places for subnets, and [143] are taken. Once they fill up, every new subnet pushes an old one out. This page shows who." |
