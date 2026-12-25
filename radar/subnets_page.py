@@ -98,15 +98,12 @@ def stopped() -> dict | None:
     path = ROOT / "rush_test.json"
     if not path.exists():
         return None
-    t, count = json.loads(path.read_text()), lambda x: f"{x['near']} of {x['count']}"
-    fresh, way = t["fresh"], t["way"]
-    said = {True: "passed", False: "failed", None: "had too few cases to settle"}
-    text = (f"If holders know a removal is coming, older subnets should end with a price close to the payout. We noticed this in the first removals we read, wrote down a test, and only then read the rest. "
-            f"In {count(fresh)} new cases the payout was within 10% of the last price, and that {said[fresh['passes']]} the test. "
-            f"Thirty days before, the typical gap between payout and price was {np.expm1(way['gap_30']):.0%}. On the last day it was {np.expm1(way['gap_0']):.0%}. That {said[way['passes']]} the second test. ")
-    new = t["newer"]
-    if new["count"]:
-        text += f"The {new['count']} newer subnets have no brake, and theirs paid about {new['median']:.0%} of the last price."
+    t, control = json.loads(path.read_text()), json.loads((ROOT / "crowd_control_result.json").read_text())
+    fresh, way, new = t["fresh"], t["way"], t["newer"]
+    text = (f"A month before an older subnet was removed, its payout and its price were typically {np.expm1(way['gap_30']):.0%} apart. At the last block it was {np.expm1(way['gap_0']):.0%}. "
+            f"We wrote a test down first, then read {fresh['count']} removals we had not looked at: in {fresh['near']} the last price was within 10% of the payout. "
+            f"Of the older subnets that stayed, only {control['stayed_near']:.0%} were that close at the same moments. "
+            f"Newer subnets, in yellow, have no brake. In the middle one, those who stayed got {new['median']:.0%} of the last price.")
     return {"text": text, "good": fresh["passes"] and way["passes"], "lines": rush_test.lines()}
 
 
