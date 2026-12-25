@@ -7,7 +7,6 @@ from pathlib import Path
 import numpy as np
 
 from . import subnets
-from .deck import network
 
 
 def older(net: subnets.Network) -> subnets.Network:
@@ -43,6 +42,7 @@ def compare(net: subnets.Network) -> dict:
 
 
 def main() -> None:
+    from .deck import network
     saved = json.loads(Path("data/subnets/record.json").read_text())["record"]
     r = compare(network(saved))
     print(f"block {r['block']:,}, {time.strftime('%d %B %Y', time.gmtime(saved['time']))}, {r['count']} trading subnets\n")

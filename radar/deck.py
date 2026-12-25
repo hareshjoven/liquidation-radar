@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from radar import subnets
+from radar import payout_rules, subnets
 
 HERE, OUT = Path(__file__).parent, Path("docs/deck/deck.html")
 DAY = subnets.DAY
@@ -37,6 +37,21 @@ def curve(points: list, ticks: list) -> str:
     return f'<svg viewBox="0 0 {w} {h}">{grid}{days}<path d="M{line}" fill="none" stroke="var(--hot)" stroke-width="4" stroke-linejoin="round"/></svg>'
 
 
+def strips(older: list[float], newer: list[float]) -> str:
+    """The trading subnets as dots under each payout rule, by the price against the payout."""
+    out, wide, step = "", 660, 9
+    lo, hi = np.log(min(older) / 1.05), np.log(max(newer) * 1.05)
+    zero = -lo / (hi - lo) * wide
+    for k, (name, values, good) in enumerate((("Older rule", older, "ink"), ("Newer rule", newer, "ink"), ("With a memory", older, "cool"))):
+        base, stack = 128 + k * 150, {}
+        out += f'<line x1="{zero:.0f}" x2="{zero:.0f}" y1="{base - 112}" y2="{base + 6}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 5"/><text x="0" y="{base - 98}" style="font-weight:600">{name}</text>'
+        for v in sorted(values):
+            cell = int(np.floor(np.log(v) / (hi - lo) * wide / step))
+            stack[cell] = stack.get(cell, 0) + 1
+            out += f'<circle cx="{zero + (cell + 0.5) * step + (2 if cell >= 0 else -2):.1f}" cy="{base - (stack[cell] - 0.5) * step:.1f}" r="4" fill="var(--{"hot" if v > 1 else good})"/>'
+    return f'<svg viewBox="0 0 {wide} 440" style="width:100%">{out}</svg>'
+
+
 def slides() -> list[str]:
     data = json.loads(Path("data/subnets/record.json").read_text())
     r, plans, feeds = data["record"], data["cost"]["plans"], data["feeds"]
@@ -55,6 +70,8 @@ def slides() -> list[str]:
     stops = sorted(subnets.rush(net, i) for i in trading)
     brakeless, newer = sum(s == 1 for s in stops), sum(net.born[i] > net.fresh_from for i in trading)
     cliff = "".join(f'<i style="flex:1;height:{2 + 98 * s:.1f}%;background:var(--{"hot" if s == 1 else "cool"})"></i>' for s in stops)
+    rules = payout_rules.compare(net)["rules"]
+    lures = [[float(net.price[i] / subnets.payout(n)[i]) for i in trading] for n in (payout_rules.older(net), payout_rules.newer(net))]
     free, low = net.limit - net.count, min(p["total"] for p in plans)
     cheap = next(p for p in plans if p["total"] <= low * 1.05)
     past, managers = page["past"], feeds["managers"]
@@ -73,6 +90,7 @@ def slides() -> list[str]:
         f'<div class="two wide"><div><div class="big">{sold[2]:.0f} TAO</div><p>of selling, held down for two days, would put {net.name[second]} first in line. Its pool holds {net.tao[second]:,.0f} TAO.</p><p>Hold it for seven days and the answer is {sold[7]:,.0f} TAO. The page works this out for every subnet.</p></div>{shot("margin", "The margin tool")}</div>',
         f'<div class="two wide"><div><div class="big">{lift:.0f} TAO</div><p>of buying, held for a week, would move {net.name[order[0]]} one place further from the exit.</p><p>Drag the control to sell or buy, and watch any subnet move along the line.</p><p><small>If nobody else trades. Anyone can push the other way.</small></p></div>{shot("push", "The push control")}</div>',
         f'<div class="two even"><div><h2>In {brakeless} subnets, a rush for the exit has no brake</h2><p>Say a removal were certain. In the {newer} newest subnets, selling next always pays more than waiting for the payout, however many have already sold. In the older ones a rush stops by itself.</p><p>In <b>{int(subnets.feared(net, 7 * DAY).sum())}</b> the fear could make itself true: their own rush would put them first in line within a week.</p><p><small>We found nobody who had worked this out. The proof is one page. A what-if, not a reason to sell.</small></p></div><div><div style="display:flex;align-items:flex-end;height:360px;gap:1px">{cliff}</div><p style="display:flex;justify-content:space-between"><small>never starts</small><small>never stops</small></p><p><small>Share of holders\' tokens sold before a rush stops, one bar for each subnet.</small></p></div></div>',
+        f'<div class="two even"><div><h2>We proved no simple payout rule fixes that</h2><p>The chain has used two. The older one rewards people who buy just before a removal, in {rules["older"]["free"]} subnets today. The newer one makes holders race to sell in all {len(trading)}.</p><p>Any rule that looks only at the pool must do one or the other. One that also remembers who bought late never rewards them, and leaves {rules["memory"]["neither"]} subnets with neither problem.</p></div><div>{strips(*lures)}<p><small>One dot for each trading subnet. Right of the line, selling pays more than waiting. White: buying late pays off. Yellow: a race to sell. Blue: neither.</small></p></div></div>',
         f'<div class="two"><div><h2>Forcing the first removal could cost {cheap["total"]:.0f} TAO</h2><p>{free} places are free, so it takes {free + 1} registrations. Rushing costs about {plans[0]["total"]:,.0f} TAO. Patience, {cheap["days"]:.0f} days of it, costs about {cheap["total"]:.0f}.</p><p><small>If nobody else registers. The last registration cost {net.last_lock:.0f} TAO, so others are registering.</small></p></div>{curve([(p["days"], p["total"]) for p in plans if p["days"] <= 45], [27, 33, 39, 45])}</div>',
         f'<div class="two"><div><div class="big">{past["right"]} of {past["total"]}</div><p>past removals were named by the rule, asked one block before each.</p>{"<p>Days ahead is harder. Our own projection did not beat today's order, and the page says so.</p>" if ahead_ else ""}</div><div>{ahead_ or dots + "<p style='margin-top:26px'>Every removal since October 2025. Each dot is one the rule got right.</p>"}</div></div>',
         '<h2 style="max-width:none">Others show who is at risk today</h2><div class="cols"><div><h3>The chain\'s real rule</h3><p>We use the slow price and the newcomer protection, as the chain does. Some tools rank by today\'s market price.</p></div><div><h3>Later, not just now</h3><p>The line changes when protection ends. We show who is first on each of the next 60 days.</p></div><div><h3>How thin the margin is</h3><p>Selling needed in TAO, the cost of forcing a removal, and what holders would be paid.</p></div></div><p class="last">We read the public descriptions of TAO.app\'s monitor, SubnetScope and SubnetPulse on 25 December 2026. None mentions all three.</p>',
