@@ -50,6 +50,9 @@ def record(net: subnets.Network) -> dict:
             "fall": net.lock_fall, "min": net.min_lock, "weight": net.weight, "fresh": net.fresh_from, "dollar": net.dollar, "loans": net.loans}
 
 
+PLACES = [1, 2, 6, 11, 21, 1000]  # first, 2nd to 5th, 6th to 10th, 11th to 20th, further back
+
+
 def past() -> dict | None:
     path = ROOT / "handovers.json"
     if not (ROOT / "done").exists():
@@ -60,11 +63,14 @@ def past() -> dict | None:
     right = sum(r["rank"] == 1 for r in rows)
     text = (f"We walked back through every subnet number that changed hands since block {start:,}, in {month}. {len(rows)} subnets were removed. "
             f"One block before each removal we asked the chain's own rule who should go.")
-    out = {"right": right, "total": len(rows), "text": text}
+    out = {"right": right, "total": len(rows), "last": np.histogram([r["rank"] for r in rows], PLACES)[0].tolist(), "text": text}
     test = ROOT / "backtest.json"
     if test.exists():
-        score = json.loads(test.read_text())["score"]
-        out["score"] = [{"days": int(d)} | s for d, s in score.items()]
+        test = json.loads(test.read_text())
+        score, places = test["score"], {}
+        for c in test["cases"]:
+            places.setdefault(c["days"], []).append(c["today"])
+        out["score"] = [{"days": int(d), "places": np.histogram(places[int(d)], PLACES)[0].tolist()} | s for d, s in score.items()]
         good = [d for d, s in score.items() if s["pass"]]
         near, far = score["7"], score["30"]
         out["text"] += (f" Knowing days ahead is harder. A week before, {near['today']['five']} of {near['cases']} were already among the five lowest. A month before, only {far['today']['five']} were. "
