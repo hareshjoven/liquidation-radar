@@ -56,6 +56,23 @@ class Rules(unittest.TestCase):
             seen.add((undone, funds > 0, len(now) > 1))
         self.assertEqual(len(seen), 8)
 
+    def test_two_numbers_per_holder_are_enough_to_know_who_bought_late(self):
+        """They give the least held since the start of the week before, so nothing bought in the last seven days counts as held for longer."""
+        draw = random.Random(9)
+        for _ in range(300):
+            held, day, kept, seen = [draw.randrange(5)], 0, None, []
+            kept = (0, held[0], held[0])
+            seen = [(0, held[0])]
+            for _ in range(draw.randrange(1, 25)):
+                day += draw.choice((0, 1, 1, 2, 5, 9, 20))
+                now = max(0, held[-1] + draw.randrange(-3, 4))
+                kept = payout_rules.lows(kept, day // 7, held[-1], now)
+                held.append(now)
+                seen.append((day, now))
+                since = max(0, (day // 7 - 1) * 7)
+                carried = [h for d, h in seen if d < since][-1:]
+                self.assertEqual(min(kept[1:]), min(carried + [h for d, h in seen if d >= since]))
+
     def test_the_undo_rule_pays_out_what_the_pool_holds(self):
         rng = np.random.default_rng(6)
         for _ in range(200):

@@ -80,8 +80,14 @@ funds and chain tokens. We ran 120,000 more with uneven pool weights and 80-digi
 
 ### What it costs
 
-The chain has to remember, for each holder, the fewest tokens they had in the last week. Moving tokens to another wallet would count as buying. It
-doesn't help against somebody who sees a removal coming more than a week ahead, though they then carry the price risk for that week.
+Three small numbers for each holder: a week, the fewest tokens they held in it, and the fewest in the week before. They change only when the
+holder's balance changes, so nothing runs in the background. Tokens above the lower of the two amounts are recent. That looks back between one and two weeks, never less than one.
+`lows` in `radar/payout_rules.py` is the whole of it, and a test compares it with the full history of 300 random holders.
+
+- Moving tokens to another wallet would count as buying.
+- Rewards would count too if the chain counted tokens. It already keeps staked tokens as shares of a validator's total, and a share that grows isn't a purchase, so counting shares avoids most
+  of that. What miners and validators newly earn in those weeks would still count as recent.
+- It doesn't help against somebody who sees a removal coming more than a week or two ahead, though they then carry the price risk until then.
 
 ## Measured
 

@@ -28,6 +28,14 @@ def undo(net: subnets.Network, recent: np.ndarray) -> tuple[np.ndarray, np.ndarr
     return np.where(undone, np.divide(back, recent, out=np.zeros_like(back), where=recent > 0), each), np.where(undone, subnets.payout(without), each)
 
 
+def lows(kept: tuple, week: int, before, now) -> tuple:
+    """What our rule needs per holder: (week, least held in it, least held in the week before). Call it only when a balance changes, or to read it."""
+    then, this, last = kept
+    if week > then:
+        this, last = before, this if week == then + 1 else before
+    return week, min(this, now), last
+
+
 def late(net: subnets.Network, rule=lambda after, x: subnets.payout(after)) -> np.ndarray:
     """Most TAO that somebody could gain in each subnet by buying just before a removal and being paid out, if nobody else trades."""
     share = np.geomspace(1e-9, 0.999, 3000)[:, None]
