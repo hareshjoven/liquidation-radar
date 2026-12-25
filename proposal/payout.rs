@@ -34,13 +34,27 @@ impl Recent {
         let k = Self::at(kept, now, before).unwrap_or(Self { since: now, long: before, next: before.max(after) });
         (k.long < after).then(|| Self { next: k.next.min(after), ..k })
     }
+    /// Call when a row of `had` sends `sent` to another row of the same subnet, which holds `held` and gets `got`. Its age goes with it, newest first.
+    /// Returns both records. `sent` and `got` differ only if the rows count their shares in different units.
+    pub fn sent(from: Option<Self>, to: Option<Self>, now: u32, (had, sent): (u64, u64), (held, got): (u64, u64)) -> (Option<Self>, Option<Self>) {
+        let left = had.saturating_sub(sent);
+        let giver = Self::at(from, now, had).unwrap_or(Self { since: now, long: had, next: had });
+        let part = |x: u64| mul_div(x.saturating_sub(left), got, sent as u128);
+        let (long, mut next) = (part(giver.long), part(giver.next));
+        let taker = Self::at(to, now, held).unwrap_or(Self { since: giver.since, long: held, next: held });
+        if giver.since > taker.since {
+            next = long; // held since the giver's span began, which is later than the taker's
+        }
+        let taker = Self { since: taker.since, long: taker.long.saturating_add(long), next: taker.next.saturating_add(next) };
+        (Self::touch(from, now, had, left), (taker.long < held.saturating_add(got)).then_some(taker))
+    }
     /// How much of a row that holds `held` was bought lately.
     pub fn amount(kept: Option<Self>, now: u32, held: u64) -> u64 {
         Self::at(kept, now, held).map_or(0, |k| held.saturating_sub(k.long))
     }
 }
 
-/// `a * b / c`, rounded down. Zero if `c` is zero or the result doesn't fit, which no amount below can cause.
+/// `a * b / c`, rounded down. Zero if `c` is zero. Below, that means nobody holds any, and the result always fits.
 pub fn mul_div(a: u64, b: u64, c: u128) -> u64 {
     (a as u128 * b as u128).checked_div(c).and_then(|x| u64::try_from(x).ok()).unwrap_or(0)
 }
@@ -133,6 +147,29 @@ mod tests {
                 };
                 // Nothing held for less than one span counts, and everything held for two does.
                 assert!(long <= least(SPAN) && long >= least(2 * SPAN));
+            }
+        }
+        // Stake that moves keeps its age: together the two rows count exactly what they did, and a gift never makes the taker's own stake count later.
+        for _ in 0..50_000 {
+            let now = 10 * SPAN;
+            let row = |d: &mut Dice| {
+                let (mut at, mut held, mut kept) = (7 * SPAN, 0, None);
+                for _ in 0..d.roll(6) {
+                    let next = d.roll(100);
+                    kept = Recent::touch(kept, at, held, next);
+                    (at, held) = (at + d.roll(SPAN as u64 / 2) as u32, next);
+                }
+                (held, kept)
+            };
+            let ((had, from), (held, to)) = (row(&mut d), row(&mut d));
+            let sent = 1 + d.roll(had);
+            if sent > had {
+                continue;
+            }
+            let (a, b) = Recent::sent(from, to, now, (had, sent), (held, sent));
+            assert_eq!(Recent::amount(from, now, had) + Recent::amount(to, now, held), Recent::amount(a, now, had - sent) + Recent::amount(b, now, held + sent));
+            for at in [now, now + SPAN / 2, now + SPAN, now + 3 * SPAN / 2, now + 2 * SPAN] {
+                assert!(held + sent - Recent::amount(b, at, held + sent) >= held - Recent::amount(to, at, held));
             }
         }
         let one = Recent::touch(None, 500, 3, 10);

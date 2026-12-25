@@ -1,6 +1,7 @@
 import random
 import unittest
 from dataclasses import replace
+from decimal import Decimal, localcontext
 from fractions import Fraction
 
 import numpy as np
@@ -63,16 +64,21 @@ class Rules(unittest.TestCase):
 
     def test_the_whole_proposal_with_loans_and_other_late_buyers(self):
         """One trader against everybody else: older holders, other recent buyers, owners of the shared funds, and loans of both kinds opened by others."""
+        with localcontext(prec=90):
+            self.play(Fraction, (1, 1, 2, 3), 0, 4000)
+            self.play(Decimal, [Decimal(x) for x in ("0.2", "0.5", "0.98", "1.02", "1.7")], Decimal("1e-80"), 1500)  # pool weights whose powers are not fractions
+
+    def play(self, number, powers, near, times):
         rng, seen = random.Random(21), set()
-        amount = lambda low, high: Fraction(rng.randint(low, high), rng.randint(1, 9))
-        for _ in range(4000):
-            tao, start, power = amount(1, 300), amount(1, 300), rng.choice((1, 1, 2, 3))
+        amount = lambda low, high: number(rng.randint(low, high)) / rng.randint(1, 9)
+        for _ in range(times):
+            tao, start, power = amount(1, 300), amount(1, 300), rng.choice(powers)
             worth = lambda tokens: tao * (start / tokens) ** power
             funds, dues, old, new = (rng.choice((0, amount(1, top))) for top in (300, 60, 300, 90))
             longs, late = ([(amount(1, 60), amount(1, 200)) for _ in range(rng.randint(0, 2))] for _ in range(2))
             mine = rng.choice((0, amount(1, 300)))
-            kept = mine * rng.choice((0, 1, Fraction(rng.randint(1, 19), 20)))
-            sold, x = mine - kept, (start + mine - kept) * Fraction(rng.randint(1, 19), 20)
+            kept = mine * rng.choice((0, 1, number(rng.randint(1, 19)) / 20))
+            sold, x = mine - kept, (start + mine - kept) * rng.randint(1, 19) / 20
             ends = []
             for bought in (0, x):
                 pool = start + sold - bought + funds
@@ -80,13 +86,13 @@ class Rules(unittest.TestCase):
                 owed = [older * a - t for t, a in longs] + [recent * a - t for t, a in late]
                 ends.append((older * old, recent * new, worth(start + sold - bought) - worth(pool), *(max(0, o) for o in owed), recent * bought + older * kept + tao - worth(start + sold - bought)))
                 out = sum(ends[-1])
-                self.assertLessEqual(out, tao + dues)
+                self.assertLessEqual(out, tao + dues + near)
                 if old + kept:
-                    self.assertEqual(out, tao + dues)  # all of it is shared out, and never more
-                self.assertLessEqual(recent, older if old + kept or any(o > 0 for o in owed[:len(longs)]) else recent)
+                    self.assertGreaterEqual(out, tao + dues - near)  # all of it is shared out, and never more
+                self.assertLessEqual(recent, older + near if old + kept or any(o > 0 for o in owed[:len(longs)]) else recent)
             for was, now in zip(ends[0][:-1], ends[1][:-1]):
-                self.assertGreaterEqual(now, was)  # nobody else gets less
-            self.assertLessEqual(ends[1][-1], ends[0][-1])  # so the trader can't get more
+                self.assertGreaterEqual(now, was - near)  # nobody else gets less
+            self.assertLessEqual(ends[1][-1], ends[0][-1] + near)  # so the trader can't get more
             seen.add((old + kept > 0, new > 0, bool(longs), bool(late), funds > 0))
         self.assertEqual(len(seen), 32)
 
@@ -140,6 +146,50 @@ class Rules(unittest.TestCase):
             one = payout_rules.touch(None, 500, held, held + 7, span)
             self.assertEqual([payout_rules.settle(one, 500 + t, held + 7, span) for t in (9, 10)], [(500, held, held + 7), None])
         self.assertGreater(written, 1000)
+
+    def test_age_goes_with_stake_that_moves(self):
+        """Several rows trade and send stake to each other. Each really holds lots with dates, and gives up the newest first."""
+        draw, span, moved, late = random.Random(12), 10, 0, 0
+        for _ in range(4000):
+            now, lots, kept = 100, [[[0, draw.randrange(9)]] for _ in range(3)], [None] * 3
+            held = lambda i: sum(n for _, n in lots[i])
+
+            def take(i, n):
+                out = []
+                for lot in sorted(lots[i], reverse=True):
+                    part = min(n, lot[1])
+                    n, lot[1] = n - part, lot[1] - part
+                    out.append([lot[0], part])
+                lots[i] = [x for x in lots[i] if x[1]]
+                return [x for x in out if x[1]]
+
+            for _ in range(draw.randrange(1, 20)):
+                now += draw.choice((0, 0, 1, 2, 5, 9, 10, 11, 20))
+                i, j = draw.sample(range(3), 2)
+                before, n = held(i), draw.randrange(1, 6)
+                if draw.random() < 0.4:
+                    lots[i].append([now, n])
+                    kept[i] = payout_rules.touch(kept[i], now, before, before + n, span)
+                elif before >= n and draw.random() < 0.6:
+                    theirs, was = held(j), kept[:]
+                    lots[j] += take(i, n)
+                    kept[i], kept[j] = payout_rules.move(kept[i], kept[j], now, before, n, theirs, None, span)
+                    long = lambda k, record, amount, at: amount if (x := payout_rules.settle(record, at, amount, span)) is None else x[1]
+                    self.assertEqual(sum(long(k, was[k], x, now) for k, x in ((i, before), (j, theirs))), long(i, kept[i], held(i), now) + long(j, kept[j], held(j), now))
+                    for at in range(now, now + 25):  # nobody can make a holder's own stake count later by sending them some
+                        self.assertGreaterEqual(long(j, kept[j], held(j), at), long(j, was[j], theirs, at))
+                    moved += 1
+                elif before >= n:
+                    take(i, n)
+                    kept[i] = payout_rules.touch(kept[i], now, before, before - n, span)
+                for k in range(3):
+                    state = payout_rules.settle(kept[k], now, held(k), span)
+                    counted, old = held(k) if state is None else state[1], sum(n for t, n in lots[k] if t <= now - span)
+                    self.assertLessEqual(counted, old)  # nothing counts as held for long before it is
+                    late += counted < held(k)
+        self.assertGreater(min(moved, late), 1000)
+        gave, got = payout_rules.move((50, 30, 60), None, 55, 100, 80, 0, 40, span)  # shares worth twice as much on the other side
+        self.assertEqual((gave, got), (None, (50, 5, 20)))
 
     def test_the_undo_rule_pays_out_what_the_pool_holds(self):
         rng = np.random.default_rng(6)

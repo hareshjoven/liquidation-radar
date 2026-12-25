@@ -57,40 +57,44 @@ selling and then waiting, if nobody else trades in that time. That holds if they
 *Proof.* Write `V(a)` for the TAO in the pool when it holds `a` tokens. Without fees it depends on nothing else, it falls as `a` grows, and it falls more slowly the larger `a` is, because each token sold brings less than
 the one before. This is true for every pool weight.
 
-*What they could have done instead.* Say the person began with `M` tokens. Of these, `K` count as held for long at the end, and they also hold `x` recent ones. A wallet's tokens held for long are never more than it began with, so
+*What they could have done instead.* Say the person began with `M` tokens. Of these, `K` count as held for long at the end, and they also hold `x` recent ones. Tokens held for long are never more than they began with, so
 `s = M − K` is not negative. Compare with only selling `s` tokens and waiting. No tokens appear or vanish, so if the pool holds `A` tokens now, it would then hold `A + x`. In both cases they keep the same `K`.
+(They may have begun with tokens that were still recent and kept those too. Count them below with other people's recent tokens. Tokens they sold and bought back, or made recent again, are part of `x`.)
 
 *Why it is enough to look at the others.* The pool, the payout and anything left over always add up to the same TAO. So if nobody else ends up with less than in the comparison, this person can't have more.
-Say the shared funds own `B` tokens, others hold `y` recent ones, and `H` tokens are held for long, the chain's own among them. `R = V(A+B+x+y)` is what the pool would hold if all recent tokens were sold back. It is the same in both cases.
-Let `S = V(A+B)` and `S₀ = V(A+B+x)` be the pots, with and without the buying.
 
-- *The shared funds* sell the same `B` tokens into a pool with fewer tokens in it, so they get at least as much.
-- *Other recent buyers* get, for each token, the lesser of `S/(H+x+y)` and `(S−R)/(x+y)`. Call what they would have got `r`, the lesser of `S₀/(H+y)` and `(S₀−R)/y`. The `x` extra tokens are the first to be sold back, so they bring more each than the
-  other `y`: `S − S₀ ≥ x·(S₀−R)/y ≥ x·r`, and so `(S−R)/(x+y) ≥ r`. Also `S₀ ≥ (H+y)·r`, so `S ≥ (H+x+y)·r`. Both parts are at least `r`.
-- *Tokens held for long* share what the recent ones leave. If recent tokens are paid `S − R`, that is `R`. If not, it is an equal share, which is worth at least `R/H` each and, by the last step, at least the old equal share. In the comparison each got the larger of those two. So
-  they get at least as much.
-- *Nothing held for long, and nobody to share the rest.* Then recent tokens get `S − R` and `R` is left over, in both cases. If nobody held recent tokens in the comparison, more than `R` is left over there, and the others are still no worse off. Had the person only sold, they would have been paid the same. ∎
+*The numbers.* The shared funds own `B` tokens. Others hold `N` recent ones, those locked in recent longs included. Shorts pay in a fixed `D`. The pool holds `S = V(A+B)` once the funds are sold, and would hold `S₀ = V(A+B+x)` in the comparison.
+Selling all recent tokens back would leave `R = V(A+B+x+N)`, the same in both. The rule pays each recent token `r`, the lesser of the equal rate `e` and `(S−R)/(N+x)`. In the comparison that is `r₀`, the lesser of `e₀` and `(S₀−R)/N`.
+At a rate `u`, a token takes `u` out of the pot and a long takes `u` for each token locked in it, less the TAO it took, or nothing.
 
-*With loans.* Shorts add a fixed amount to the pot. A long gets its share less the TAO it took, or nothing. That is never less when the rate is higher, so the steps above still hold with "the rate at which the pot is used up" in place of "the pot divided
-by the tokens". `tests/test_payout_rules.py` checks it in exact fractions on 4,000 random cases with loans, other late buyers and uneven pools.
+1. *The shared funds* sell the same `B` tokens into a pool with fewer tokens in it, so they get at least as much.
+2. *Other recent buyers.* The `x` extra tokens are the first to be sold back, so each brings at least as much as the other `N` do on average: `S − S₀ ≥ x·(S₀−R)/N ≥ x·r₀`. Two things follow. `S − R ≥ (N+x)·r₀`, so the second part of `r` is at least `r₀`.
+   And the pot has grown by at least the `x·r₀` that the extra tokens take at the rate `r₀`. The old pot could pay everybody that rate, so the new one can too, and `e ≥ r₀`. Together, `r ≥ r₀`.
+3. *Everything held for longer* shares what the recent tokens leave, so its rate is never below `e`. If `r₀` was `e₀`, its old rate was `e₀` as well, and `e₀ = r₀ ≤ e`. If `r₀` was `(S₀−R)/N`, the recent tokens left `S₀ + D − (S₀−R) = R + D` in the comparison, plus what
+   recent longs hand back out of their part. Now they leave at least `S + D − (S−R)`, which is `R + D` too, and longs hand back no less at a higher rate. The same owners share at least as much.
+4. *If nobody else has recent tokens,* `R = S₀`. The `x` tokens take at most `S − S₀`, so at least `S₀ + D` is left for the others, and that was the whole pot in the comparison.
+5. *If nothing is held for longer,* what the recent tokens leave belongs to nobody, and by the same steps it isn't smaller either. ∎
 
-**No safe rule is kinder to recent buyers.** Take any rule that pays every recent token alike and shares out the whole pot. If it ever pays recent tokens more than ours does, somebody can profit.
+`tests/test_payout_rules.py` checks this on 4,000 random cases in exact fractions, and on 1,500 more with uneven pools and 80 digits, with loans, shared funds and other late buyers.
+
+**No safe rule is kinder to recent buyers.** Take any rule that sees only how things stand at the removal, pays every recent token alike and every older one alike, the chain's own included, and shares out the whole pot. Leave out fees and loans, and say
+some older tokens exist. If the rule ever pays recent tokens more than ours does, somebody could profit.
 
 *Proof.* Ours pays the lesser of two amounts. Say a rule pays more than selling all `X` back would bring. Then somebody who owns the shared funds and no older tokens can buy those `X` just before the removal. The higher price they get for the funds makes up
-exactly for the gap between what they spent and what selling back brings after the funds are sold, so whatever the rule pays on top is profit. Say instead that it pays recent tokens more than an equal share. Then somebody who has held `X` tokens for years can send them
-to a new wallet, and is paid more than before. ∎
+exactly for the gap between what they spent and what selling back brings after the funds are sold, so whatever the rule pays on top is profit. Say instead that it pays recent tokens more than an equal share. Then somebody who has held `X` tokens for years can sell them
+and buy them straight back. The pool is as it was, their tokens are now recent, and they are paid more than the equal share they had. ∎
 
 So the harm that is left for honest late buyers can't be removed by a better formula, only by knowing more about each token.
 
 **It adds no race of its own when nobody bought late.** It is then the older rule, which has the smallest race of any.
 
 **It is fair to honest late buyers, though not generous.** Under the newer rule a small buyer waits for much less than the price. Here, if recent tokens are 5% of what the pool holds,
-waiting brings them about 5% less than the price (equal weights, no shared funds), or an equal share if that is lower. So they would still rather sell than wait, but little is at stake. If
+waiting brings them about 5% less than the price (equal weights, no shared funds), or an equal share if that is lower. So a small one would still rather sell than wait, before fees, but little is at stake. If
 the shared funds are large, their sale comes first and recent buyers get back clearly less than they paid.
 
 **It never pays out more than the pool holds,** because it only splits what is there.
 
-### Three rules we tried first, and how they broke
+### Four rules we tried first, and how they broke
 
 - *Pay recent tokens `T/(A+H)`.* This was on this page for a few hours. It gives no free money either, but it treats everybody who bought in the last week as harshly
   as the newer rule does, so they would all race to sell. The page didn't say so.
@@ -99,19 +103,26 @@ the shared funds are large, their sale comes first and recent buyers get back cl
 - *Undo the buying before selling the shared funds.* This was here for a few hours too. An outside check by another AI model (Gemini) found that somebody who owns part of the shared
   funds could buy late, push up the price at which those funds are sold, and gain more there than they lost on the tokens. With 100 TAO and 100 tokens in the pool, 100 tokens
   of shared funds, all theirs, and 10 tokens held by others, buying 50 tokens gained them 38.9 TAO. Selling the shared funds first closes this.
+- *Count tokens moved to another wallet as bought.* This was here for a few hours too. It gave nobody a reason to buy late, but it let a holder make their own old tokens recent at no cost, and so squeeze other recent buyers. With 100 TAO and 100 tokens in the
+  pool, 100 recent tokens held by others and 92 older ones, somebody with 90 of those is paid 48.9 TAO by waiting. Moving 80 of them first made it 58.3. Selling 80 and then waiting brings 74.2, so this was no gain over simply selling, but it cost the others for
+  nothing. Now tokens keep their age when they move.
 
 `tests/test_payout_rules.py` plays 4,000 random games against the rule in exact fractions: up to four wallets and six trades each, with and without shared
 funds, some of them the trader's own, and chain tokens. We ran 120,000 more with uneven pool weights and 80-digit numbers. Buying never helped, and nobody else ever got less for it.
+
+Later checks of this page by the same outside model led to the fourth change above, to a proof that treats loans in the same steps as everything else, and to stating what each claim assumes.
 
 ### What it costs
 
 One small record for each holder who bought lately: the block it began, how many of their tokens count as held for long, and how many will two weeks after that block. It changes only when the
 holder's balance does, so nothing runs in the background, and somebody who only sells never needs one. A single purchase stops being recent after exactly two weeks. If the same holder buys again
-in between, the second purchase takes between two and four. Nothing ever takes less than two. `touch` and `settle` in `radar/payout_rules.py` are the whole of it, and a test compares them with the full history of 3,000 random holders.
+in between, the second purchase takes between two and four. Nothing ever takes less than two. `touch`, `settle` and `move` in `radar/payout_rules.py` are the whole of it. One test compares the first two with the full history of 3,000 random holders. Another lets 12,000 holders, three at a time, also send each other tokens.
 
 An earlier version counted in calendar weeks. The same outside check pointed out that somebody who bought in the last block of a week waited only seven days and one block. This one has no such edge.
 
-- Moving tokens to another wallet would count as buying.
+- Tokens keep their age when they move to another wallet, the newest going first, as in a sale. With one record for each holder that is not always exact, and it only ever errs towards recent: tokens sent to somebody who has a record of their own may
+  count as held for long a little later than they would have. A gift never makes the tokens somebody already had count later. It can do that to tokens they buy afterwards, which then take up to four weeks. The chain already carries another kind of record, its
+  conviction locks, along with stake that moves.
 - Rewards would count too if the chain counted tokens. It already keeps staked tokens as shares of a validator's total, and a share that grows isn't a purchase, so counting shares avoids most
   of that. What miners, validators and owners newly earn would still count as recent.
 - It doesn't help against somebody who sees a removal coming more than two weeks ahead, though they then carry the price risk until then. They also have to
@@ -135,14 +146,14 @@ On today's subnets, with each pool's own weights, the validators' shared funds a
 The proof says that such a rule must fail somewhere, not that it fails on every subnet. On today's 139, each of the chain's rules has exactly one of the two problems on every subnet.
 
 The first column is about somebody who arrives with nothing. Somebody who already owns all of the shared funds in a subnet could profit in 60 subnets under the older rule. Under ours it is
-none, whatever part of the older tokens and of the shared funds they own. Under the newer rule it is none for somebody who owns up to three quarters of the older tokens and all of the
+none, whatever part of the older tokens and of the shared funds they own, as long as the purchase doesn't move the slow price that shorts pay by. A purchase just before the removal doesn't. Under the newer rule it is none for somebody who owns up to three quarters of the older tokens and all of the
 shared funds. Somebody who owned all of both could profit in 18 subnets. The cause is the shorts in them: what a short pays at a removal doesn't grow when somebody buys, and a buyer gets a larger share of it. With no
 loans the newer rule gives nobody a profit either, but that depends on pool weights being almost exactly equal, as they are today: with a weight of three
 quarters on TAO, a large holder could profit there too.
 
 In the 35 subnets that are under the newer
 rule, holders together would be paid 15,170 TAO. Under the older rule, or ours, it would be 28,759 TAO. The row for our rule assumes that nobody bought
-lately, because we don't know who did. Recent buyers would still rather sell than wait, in every subnet.
+lately, because we don't know who did. Small recent buyers would still rather sell than wait, in every subnet, before fees.
 
 **One more step the chain could take.** All three rules give the chain's own tokens in a subnet a share like everybody else's. Those tokens have nobody to race and nobody to reward. If our
 rule left them out, 85 subnets would still have a race instead of 94, and 54 would have neither problem. Buying late would still never pay, by the same proof. Across all

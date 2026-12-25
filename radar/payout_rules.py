@@ -55,6 +55,18 @@ def touch(kept: tuple | None, now: int, before, after, span: int = SPAN) -> tupl
     return (since, min(long, after), min(then, after)) if long < after else None
 
 
+def move(giver: tuple | None, taker: tuple | None, now: int, had, sent, held, got=None, span: int = SPAN) -> tuple[tuple | None, tuple | None]:
+    """Both records after a holder of `had` sends `sent` within one subnet to a holder of `held`. Its age goes with it, newest first, as in a sale.
+
+    `got` is what the taker's balance grows by, if it is counted in other units."""
+    got, since, now_long, soon = sent if got is None else got, *(settle(giver, now, had, span) or (now, had, had))
+    long, then = (max(0, x - had + sent) * got // sent for x in (now_long, soon))
+    began, old, next_ = settle(taker, now, held, span) or (since, held, held)
+    if since > began:
+        then = long  # held since the giver's span began, which is later than the taker's
+    return touch(giver, now, had, had - sent, span), (began, old + long, next_ + then) if old + long < held + got else None
+
+
 def share(pot, tokens, longs):
     """The rate that shares a pot equally among `tokens` and the locked alpha of the longs, each long less the TAO it took. One worth less than it took drops out."""
     longs = sorted(longs, key=lambda x: x[0] / x[1])
@@ -81,7 +93,8 @@ def split(left, back, dues, older, recent, longs=(), late=()):
 def late(net: subnets.Network, rule=lambda after, x: (subnets.payout(after),) * 2, old: float = 0, funds: float = 0) -> np.ndarray:
     """Most TAO that somebody could gain in each subnet by buying just before a removal and being paid out, if nobody else trades.
 
-    They may already own some of the older alpha and of the shared funds, given as shares. The gain is linear in both."""
+    They may already own some of the older alpha and of the shared funds, given as shares. For any one size of purchase the gain is linear in both,
+    so the most is found where they own none or all of each. What shorts pay is held fixed: the chain prices it by a slow average."""
     share = np.geomspace(1e-9, 0.999, 3000)[:, None]
     x, cost = share * net.alpha, net.tao * np.expm1(-(1 - net.quote) / net.quote * np.log1p(-share))
     after = replace(net, tao=net.tao + cost, alpha=net.alpha - x, held=net.held + x)
