@@ -68,6 +68,22 @@ def halts(lines: list[dict]) -> str:
     return f'<svg viewBox="0 0 {w} {h}" style="width:100%">{out}</svg>'
 
 
+def pushed(net: subnets.Network, caps: tuple, now: float) -> str:
+    """The trading subnets as dots, by the places shorts alone could cost them in 30 days, one column for each cap."""
+    lost = {c: sorted(place - then for _, place, then in subnets.fallen(net, 30 * DAY, c)) for c in caps}
+    w, h, left, top = 660, 440, 44, max(map(max, lost.values()))
+    x, y = lambda k: left + (k + 0.5) * (w - left) / len(caps), lambda v: h - 44 - v / top * (h - 64)
+    out = "".join(f'<line x1="{left}" x2="{w}" y1="{y(v):.0f}" y2="{y(v):.0f}" stroke="var(--line)"/><text x="{left - 12}" y="{y(v) + 6:.0f}" text-anchor="end">{v}</text>' for v in range(0, top + 1, 10))
+    for k, c in enumerate(caps):
+        today, wide = c == now, (w - left) / len(caps) - 14
+        out += f'<text x="{x(k):.0f}" y="{h - 6}" text-anchor="middle"{" style='fill:var(--ink);font-weight:600'" if today else ""}>{c:.0%}{" today" if today else ""}</text>'
+        for v in sorted(set(lost[c])):
+            n = lost[c].count(v)
+            step = min(8, wide / n)
+            out += "".join(f'<circle cx="{x(k) + (j - (n - 1) / 2) * step:.1f}" cy="{y(v):.1f}" r="4" fill="var(--{"hot" if today else "cool"})" stroke="var(--bg)"/>' for j in range(n))
+    return f'<svg viewBox="0 0 {w} {h}" style="width:100%">{out}</svg>'
+
+
 def slides() -> list[str]:
     data = json.loads(Path("data/subnets/record.json").read_text())
     r, plans, feeds = data["record"], data["cost"]["plans"], data["feeds"]
@@ -88,6 +104,7 @@ def slides() -> list[str]:
     cliff = "".join(f'<i style="flex:1;height:{2 + 98 * s:.1f}%;background:var(--{"hot" if s == 1 else "cool"})"></i>' for s in stops)
     rules = payout_rules.compare(net)["rules"]
     lures = [[float(net.price[i] / subnets.payout(n)[i]) for i in trading] for n in (payout_rules.older(net), payout_rules.newer(net))]
+    worst, mid = (int(f(place - then for _, place, then in subnets.fallen(net, 30 * DAY))) for f in (max, lambda v: np.median(list(v))))
     free, low = net.limit - net.count, min(p["total"] for p in plans)
     cheap = next(p for p in plans if p["total"] <= low * 1.05)
     past, managers = page["past"], feeds["managers"]
@@ -109,6 +126,7 @@ def slides() -> list[str]:
         f'<div class="two even"><div><h2>Slide forward and see who is first</h2><p>The chain ranks subnets by a slow-moving price. We run the chain\'s own formula forward up to 60 days, with market prices held still.</p><p>The first in line changes as newcomers lose their protection.</p><p><small>A what-if, not a forecast. On past removals it did no better than today\'s order.</small></p></div><table><tr><th>If prices hold</th><th>First in line</th></tr>{turns}</table></div>',
         f'<div class="two wide"><div><div class="big">{sold[2]:.0f} TAO</div><p>of selling, held down for two days, would put {net.name[second]} first in line. Its pool holds {net.tao[second]:,.0f} TAO.</p><p>Hold it for seven days and the answer is {sold[7]:,.0f} TAO. The page works this out for every subnet.</p></div>{shot("margin", "The margin tool")}</div>',
         f'<div class="two wide"><div><div class="big">{lift:.0f} TAO</div><p>of buying, held for a week, would move {net.name[order[0]]} one place further from the exit.</p><p>Drag the control to sell or buy, and watch any subnet move along the line.</p><p><small>If nobody else trades. Anyone can push the other way.</small></p></div>{shot("push", "The push control")}</div>',
+        f'<div class="two even"><div><h2>Shorts alone could cost a subnet {worst} places</h2><p>Since 15 December anybody can short a subnet on Bittensor itself. The chain caps how much of a pool all its shorts may take. The cap went from 1% to {net.short_limit:.0%} in six days.</p><p>We proved that at {net.short_limit:.0%} shorts alone can never push a price down by more than <b>{1 - 1 / (1 + net.short_limit):.1%}</b>, however many there are.</p><p><small>If nobody else trades and other prices hold still for 30 days. If holders sell too, it can fall further.</small></p></div><div>{pushed(net, (0.01, 0.1, net.short_limit, 0.5, 1.0), net.short_limit)}<p><small>One dot for each trading subnet: places lost in line, at each cap. Half of them lose {mid} or more at today\'s.</small></p></div></div>',
         f'<div class="two even"><div><h2>In {brakeless} subnets, a rush for the exit has no brake</h2><p>Say a removal were certain. In {brakeless} of the {newer} newest subnets, selling next always pays more than waiting for the payout, however many have already sold. In the others a rush stops by itself.</p><p>In <b>{int(subnets.feared(net, 7 * DAY).sum())}</b> the fear could feed itself: their own rush would put them first in line within a week.</p><p><small>We found nobody who had worked this out. The proof is one page. A what-if, not a reason to sell.</small></p></div><div><div style="display:flex;align-items:flex-end;height:360px;gap:1px">{cliff}</div><p style="display:flex;justify-content:space-between"><small>never starts</small><small>never stops</small></p><p><small>Share of holders\' tokens sold before a rush stops, one bar for each subnet.</small></p></div></div>',
         f'<div class="two even"><div><h2>Past crowds stopped where our sum says</h2><p>With a brake, selling should stop where the price meets the payout. We wrote that test down, then read 30 removals we had not looked at.</p><p>In <b>{right_} of {of_}</b> the last price was within 10% of the payout. Of the subnets that stayed, {stayed_}% were that close at the same moments.</p></div><div>{halts(page["stopped"]["lines"])}<p><small>The payout as a share of the market price. Blue: older subnets, which have a brake. Yellow: newer ones, which don\'t.</small></p></div></div>',
         f'<div class="two even"><div><h2>We proved no simple payout rule fixes that</h2><p>The chain has used two. The older one rewards people who buy just before a removal, in {rules["older"]["free"]} subnets today. The newer one makes holders race to sell in all {len(trading)}.</p><p>No rule that looks only at the pool can avoid both. Ours undoes the last two weeks\' buying first, then shares the rest. On its own, buying late never pays. If nobody did, {rules["undo"]["neither"]} subnets have neither problem. No safe rule of its kind treats recent buyers better.</p></div><div>{strips(*lures)}<p><small>One dot for each trading subnet. Right of the line, selling pays more than waiting. White: buying late pays off. Yellow: a race to sell. Blue: neither.</small></p></div></div>',
