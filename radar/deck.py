@@ -26,7 +26,8 @@ CSS = """@page{size:1280px 720px;margin:0}html,body{margin:0;background:var(--de
 def network(r: dict) -> subnets.Network:
     a = lambda k: np.array([np.nan if v is None else v for v in r[k]], float)
     return lending.attach(subnets.Network(r["block"], r["limit"], r["immunity"], r["gap"], r["last"], r["lastBlock"], r["fall"], r["min"], r["weight"], r["fresh"], a("id").astype(int), r["name"],
-                           a("tao"), a("alpha"), a("held"), a("basket"), a("protocol"), a("quote"), a("slow"), a("born"), a("started"), a("halving"), r["dollar"]), {int(n): row for n, row in r.get("loans", {}).items()})
+                           a("tao"), a("alpha"), a("held"), a("basket"), a("protocol"), a("quote"), a("slow"), a("born"), a("started"), a("halving"), r["dollar"],
+                           short_limit=r.get("bet", 0.0), short_days=r.get("betDays", 0.0), short_lift=bool(r.get("betLift", True))), {int(n): row for n, row in r.get("loans", {}).items()})
 
 
 def curve(points: list, ticks: list) -> str:

@@ -9,6 +9,7 @@ const out = vm.runInNewContext(`${math};(() => {
     accounts: ask.addresses.map(account), stakes: ask.stakes.map(x => [...stakes(x)]), sold: every.map(i => proceeds(s, i, ask.sold[i])),
     lure: [0, 1].map(k => every.map(i => s.started[i] === null ? null : lure(under(s, k), i))), feared: ask.blocks.map(b => feared(s, b)), rush: every.map(i => s.started[i] === null ? null : rush(s, i)), stay: every.map(i => payout(s, i, (s.held[i] - s.basket[i]) * .3)),
     ahead: ask.blocks.map(b => every.map(i => ahead(s, i, b))), queue: ask.blocks.map(b => queue(s, b).map(i => s.id[i])),
+    fallen: ask.caps.map(c => fallen(s, 216000, c)), shorted: ask.caps.map(c => every.map(i => shorted(s, i, c))), lastBy: every.map(i => safe_(lastBy(s, i, 216000))),
     push: ask.push.map(([i, x, b]) => pusher(s, i, b).at(x)), climb: ask.climb.map(([i, n, b]) => safe_(pusher(s, i, b).climb(n))),
     needed: ask.blocks.map(b => every.map(i => safe_(needed(s, i, b)))) } })()`, { D, ask, TextDecoder, TextEncoder, Uint8Array });
 console.log(JSON.stringify(out));

@@ -18,6 +18,34 @@ def network(**change):
     return subnets.Network(**(base | change))
 
 
+class Shorts(unittest.TestCase):
+    def test_places_match_moving_each_price_by_hand(self):
+        rng = np.random.default_rng(4)
+        n, seen = 30, 0
+        for limit in (0.01, 0.2, 1.0, 3.0):
+            for lift in (True, False):
+                tao = rng.uniform(100, 9000, n)
+                net = network(netuid=np.arange(1, n + 1), name=["x"] * n, tao=tao, alpha=rng.uniform(1e5, 9e5, n), held=np.full(n, 1e5), basket=np.zeros(n), protocol=np.zeros(n),
+                              quote=rng.uniform(0.45, 0.55, n), slow=rng.choice([0.01, 0.02, 0.05], n), born=rng.integers(1000, 3000, n).astype(float), started=np.where(rng.random(n) < 0.1, np.nan, 4000.0),
+                              halving=np.full(n, 201_600.0), short_limit=limit, short_lift=lift, loans={3: {"short": [[1, 5, 9, 6]]}})
+                low, blocks = subnets.shorted(net), 5000
+                self.assertTrue((low <= net.price).all())
+                for i, now, then in subnets.fallen(net, blocks):
+                    price = net.price.copy()
+                    price[i] = low[i]
+                    line = subnets.queue(net, net.block + blocks, subnets.ahead(net, blocks, price)).tolist()
+                    self.assertEqual(line.index(i) + 1, then)
+                    self.assertEqual(subnets.queue(net, net.block + blocks, subnets.ahead(net, blocks)).tolist().index(i) + 1, now)
+                    need = subnets.short_limit_for_last(net, i, blocks)
+                    if 0 < need < np.inf:
+                        seen += 1
+                        for change, last in ((1.001, True), (0.999, False)):
+                            slow = subnets.ahead(net, blocks, np.where(np.arange(n) == i, subnets.shorted(net, need * change), net.price))
+                            others = [j for j in line if j != i and not np.isnan(net.started[j])]
+                            self.assertEqual(slow[i] <= slow[others].min(), last)
+        self.assertGreater(seen, 60)
+
+
 class Hashes(unittest.TestCase):
     def test_known_values(self):
         self.assertEqual(xxh64(b""), 0xEF46DB3751D8E999)

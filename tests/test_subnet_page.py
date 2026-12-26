@@ -13,6 +13,7 @@ import numpy as np
 from radar import payout_rules, subnets
 from radar.deck import network
 
+CAPS = [0.01, 0.2, 0.5, 3]
 PAGE, CHAIN = Path("dashboard/subnets.html"), Path("tests/fixtures/subnets.json.gz")
 BLOCKS = [0, 3600, 50_400, 216_000, 432_000]
 LETTERS = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -56,7 +57,7 @@ class Page(unittest.TestCase):
         cls.sold = [0.0 if v is None else v * rng.choice([0, 1e-6, 1e-3, 0.1, 1, 5]) for v in saved["record"]["alpha"]]
         cls.pushes = [(i, rng.choice([-0.3, -0.03, -0.001, 0, 0.001, 0.01, 0.1, 1]) * saved["record"]["tao"][i], rng.choice(BLOCKS[1:])) for i in range(len(cls.sold)) for _ in range(4)]
         cls.climbs = [(i, rng.randrange(1, 60), rng.choice(BLOCKS[1:])) for i in range(len(cls.sold)) for _ in range(4)]
-        more = {"push": cls.pushes, "climb": cls.climbs, "blocks": BLOCKS, "addresses": [address(k) for k in KEYS] + WRONG, "stakes": [stake_list(r) for r in STAKES], "sold": cls.sold}
+        more = {"caps": CAPS, "push": cls.pushes, "climb": cls.climbs, "blocks": BLOCKS, "addresses": [address(k) for k in KEYS] + WRONG, "stakes": [stake_list(r) for r in STAKES], "sold": cls.sold}
         run = subprocess.run(["node", "tests/subnet_math.js", str(PAGE)], input=json.dumps(saved["raw"] | more), capture_output=True, encoding="utf8", check=True)
         cls.page, cls.rec = json.loads(run.stdout), saved["record"]
         cls.net = network(cls.rec)
@@ -98,6 +99,15 @@ class Page(unittest.TestCase):
             self.assertEqual(p["queue"][k], n.netuid[subnets.queue(n, n.block + b, slow)].tolist())
             sold = [subnets.needed(n, i, b)[2] for i in range(n.count)]
             np.testing.assert_allclose(p["needed"][k], [-1 if v == np.inf else v for v in sold], rtol=1e-4, atol=1e-4)
+
+    def test_the_browser_finds_the_same_reach_of_shorts(self):
+        n, month = self.net, 30 * subnets.DAY
+        self.assertGreater(n.short_limit, 0)
+        for k, cap in enumerate(CAPS):
+            np.testing.assert_allclose(self.page["shorted"][k], subnets.shorted(n, cap), rtol=1e-9)
+            self.assertEqual([tuple(r) for r in self.page["fallen"][k]], subnets.fallen(n, month, cap))
+        want = [subnets.short_limit_for_last(n, i, month) for i in range(n.count)]
+        np.testing.assert_allclose(self.page["lastBy"], [-1 if v == np.inf else v for v in want], rtol=1e-6, atol=1e-9)
 
     def test_a_push_lands_where_python_says(self):
         n, seen = self.net, set()

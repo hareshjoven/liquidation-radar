@@ -36,6 +36,9 @@ Other tools list the subnets most at risk today. This page adds what we could no
 
 - **Who has borrowed against each subnet.** Since December 2026 Bittensor has shorts and longs of its own. The page shows them as a share of each pool and settles them before
   it works out a payout, as the chain does. Leaving them out gives a payout that is more than 1% off in 38 of today's subnets.
+- **How far shorts can push a subnet.** The chain caps what all shorts on a subnet may take from its pool: 1% on 15 December 2026, 20% six days later. We [proved](docs/SHORT_LIMIT.md) that
+  at a cap `s` shorts alone can never bring a price below `1/(1+s)` of where it was, however many there are. Today that costs a subnet at most 15 places in line. Drag the cap on the page to see
+  what the next step would do before anybody takes it.
 - **The earliest possible date, and what it would cost.** The cheapest way to fill the free places and trigger the first removal, solved by working
   backwards over price and time.
 - **A card for a subnet's own site.** Any subnet's place in line as a small live card. Copy one line of code from the page. The visitor's browser reads the chain, so it needs no key and

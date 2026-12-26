@@ -73,6 +73,47 @@ class Lending(unittest.TestCase):
             seen += payout_rules.late(net)[0] > 1e-6
         self.assertGreater(seen, 3)
 
+    def test_shorts_alone_never_push_a_price_below_the_bound(self):
+        """Plays the chain's own open in exact fractions: lift alpha and its share of the TAO, sell the alpha back, then check the limit."""
+        close = 0
+        for seed in range(3000):
+            rng = random.Random(seed)
+            start, alpha, limit = F(rng.randint(50, 10**6)), F(rng.randint(50, 10**7)), F(rng.choice([1, 5, 20, 50, 100, 300]), 100)
+            tao, counted, shorts, size = start, F(0), [], rng.choice([40, 400, 4000])
+            for _ in range(rng.randint(1, 60)):
+                q = alpha * F(rng.randint(1, size), 10_000)
+                slow = tao / alpha * F(rng.choice([100, rng.randint(50, 130)]), 100)
+                lift = q * tao / alpha
+                sold = (tao - lift) * q / alpha
+                after = tao - lift - sold
+                if counted + max(sold, q * slow) + lift <= limit * min(tao, after):
+                    counted, tao = counted + max(sold, q * slow) + lift, after
+                    shorts.append([q, sold, 3 * sold, lift])
+            self.assertGreaterEqual(tao * (1 + limit), start)
+            close += tao * (1 + limit) < start * F(102, 100)
+            net = replace(one(tao, alpha, 1, {"short": [[float(v) for v in x] for x in shorts]}), short_limit=float(limit))
+            self.assertAlmostEqual(subnets.shorted(net)[0] / float(start / alpha / (1 + limit)), 1, places=9)
+            if shorts:  # settled at the price they left behind: many small ones owe less than they took, but as one they never do
+                q, took = sum(x[0] for x in shorts), sum(x[1] for x in shorts)
+                self.assertGreaterEqual(q * tao / (alpha - q) if q < alpha else took, took)
+        self.assertGreater(close, 300)
+
+    def test_what_splitting_a_short_is_worth(self):
+        for limit, want in ((0.01, 0.000025), (0.2, 0.0074), (1, 0.0767)):
+            tao, alpha, taken, owed, n = 1.0, 1.0, 0.0, 0.0, 20_000
+            step, q = 1 - (1 + limit) ** (-0.5 / n), 0.0
+            for _ in range(n):
+                sold = tao * (1 - step) * step
+                tao, taken, q = tao * (1 - step) ** 2, taken + sold, q + step
+            self.assertAlmostEqual(tao, 1 / (1 + limit), places=9)
+            owed = lending.due({"short": [[step, 1, 1, 0]] * n, "price": tao, "depth": 1.0}, 0, 0)
+            self.assertAlmostEqual(taken - owed, (1 - tao - tao * np.log(1 + limit)) / 2, places=5)
+            self.assertAlmostEqual(taken - owed, want, delta=want * 0.03)
+            whole = lending.due({"short": [[q, 1, 1, 0]], "price": tao, "depth": 1.0}, 0, 0)
+            self.assertGreater(whole, taken)
+            if limit == 0.2:
+                self.assertAlmostEqual(whole / owed, 1.100, places=3)
+
     def test_the_stored_records_are_read_by_position(self):
         n, who = (300).to_bytes(2, "little").hex(), "ab" * 48
         whole = lambda *v: b"".join(int(x * 1e9).to_bytes(8, "little") for x in v)

@@ -55,6 +55,9 @@ class Network:
     lifted: np.ndarray | float = 0.0           # alpha the longs took out of the pool, which newer subnets count back
     longs: dict = field(default_factory=dict)  # for each place in these arrays: [TAO taken out, alpha locked] of its longs, the riskiest first
     loans: dict = field(default_factory=dict)  # every open loan by subnet, as lending.decode gives it
+    short_limit: float = 0.0                   # how much the shorts of one subnet may take, as a share of the TAO left in its pool
+    short_days: float = 0.0                    # how long a short may stay open
+    short_lift: bool = True                    # shorts borrow alpha out of the pool; otherwise the chain mints it
 
     @property
     def weight_log(self) -> float:
@@ -99,7 +102,7 @@ def read(chain: Chain) -> Network:
         quote=np.array([pools[n]["quote"] if n in pools else 5 * 10**17 for n in ids], float) / 1e18,
         slow=np.array([fixed(slow.get(n, 0)) for n in ids]), born=row(born),
         started=np.array([first[n] - 1 if first.get(n) else np.nan for n in ids], float), halving=row(halving, empty=usual),
-        dollar=(price.get("accepted") or 0) / TAO), lending.decode(lending.raw(chain)))
+        dollar=(price.get("accepted") or 0) / TAO, **lending.limits(chain)), lending.decode(lending.raw(chain)))
 
 
 def queue(net: Network, at: int | None = None, slow: np.ndarray | None = None) -> np.ndarray:
@@ -165,6 +168,42 @@ def place(net: Network, i: int, tao: float, blocks: float) -> tuple[int, int]:
     price[i] = pushed(net, i, tao)
     line = queue(net, net.block + blocks, ahead(net, blocks, price))
     return int(np.flatnonzero(line == i)[0]) + 1, int(line[0])
+
+
+def short_out(net: Network) -> np.ndarray:
+    """TAO the open shorts have taken out of each pool."""
+    return np.array([sum(x[1] + x[3] for x in net.loans.get(int(n), {}).get("short", [])) for n in net.netuid], float)
+
+
+def shorted(net: Network, limit: float | None = None) -> np.ndarray:
+    """The lowest price shorts alone can bring each subnet to, however many there are and whatever their sizes. docs/SHORT_LIMIT.md has the proof."""
+    limit = net.short_limit if limit is None else limit
+    left = np.minimum((1 + short_out(net) / net.tao) / (1 + limit), 1)
+    return net.price * left ** (1 if net.short_lift else 1 / (1 - net.quote))
+
+
+def fallen(net: Network, blocks: float, limit: float | None = None) -> list[tuple[int, int, int]]:
+    """For every trading subnet in line after `blocks`: its row, its place, and its place if shorts alone hold its price as low as they can."""
+    slow, low, keep = ahead(net, blocks), shorted(net, limit), carry(net, blocks)
+    line, out = queue(net, net.block + blocks, slow), []
+    for k, i in enumerate(line):
+        if not np.isnan(net.started[i]):
+            mine, rest = keep[i] * net.slow[i] + (1 - keep[i]) * min(low[i], 1), slow[line]
+            tie = (rest == mine) & ((net.born[line] < net.born[i]) | (net.born[line] == net.born[i]) & (net.netuid[line] < net.netuid[i]))
+            out.append((int(i), k + 1, int(((rest < mine) | tie)[line != i].sum()) + 1))
+    return out
+
+
+def short_limit_for_last(net: Network, i: int, blocks: float) -> float:
+    """The smallest limit at which shorts alone can make subnet i the lowest of the trading subnets in line after `blocks`. Infinite if none can."""
+    line = [j for j in queue(net, net.block + blocks) if j != i and not np.isnan(net.started[j])]
+    if net.protected(net.block + blocks)[i] or np.isnan(net.started[i]) or not line:
+        return np.inf
+    keep = carry(net, blocks)[i]
+    price = (ahead(net, blocks)[line].min() - keep * net.slow[i]) / (1 - keep)
+    if price <= 0:
+        return np.inf
+    return float((1 + short_out(net)[i] / net.tao[i]) * (net.price[i] / price) ** (1 if net.short_lift else 1 - net.quote[i]) - 1) if price < net.price[i] else 0.0
 
 
 def climb(net: Network, i: int, places: int, blocks: float) -> float:

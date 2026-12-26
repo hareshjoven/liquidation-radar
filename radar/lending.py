@@ -55,6 +55,14 @@ def raw(chain: Chain) -> list:
     return chain.ask("state_queryStorageAt", keys + [KEYS[x] + n for x in ("price", "depth") for n in ids], chain.hash)[0]["changes"] if keys else []
 
 
+def limits(chain: Chain) -> dict:
+    """What the chain allows shorts today. An older chain without loans allows none."""
+    if (PALLET, "ShortParamsStore") not in chain.meta.storage:
+        return {}
+    rule, on = chain.value(PALLET, "ShortParamsStore"), chain.value(PALLET, "IsShortingEnabled")
+    return {"short_limit": rule["max_short_share_bps"] / 1e4 if on else 0.0, "short_days": rule["max_short_duration_blocks"] / 7200, "short_lift": chain.value(PALLET, "ShortFunding") == "Lift"}
+
+
 def due(row: dict, price: float, alpha: float) -> float:
     """TAO the shorts of one subnet pay into the pot at its removal: what they took out, and their alpha bought back one short at a time."""
     p, a = price if row["price"] is None else row["price"], alpha if row["depth"] is None else row["depth"]
