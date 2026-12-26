@@ -5,7 +5,7 @@ const D = JSON.parse(page.split('id="data">')[1].split("</script>")[0]);
 const math = page.split("//<math>")[1].split("//</math>")[0];
 const out = vm.runInNewContext(`${math};(() => {
   const s = decode(ask.changes, D.keys, D.top, ask.block, 0, ask.loans), every = s.id.map((_, i) => i), safe_ = v => v === Infinity ? -1 : v;
-  return { s, price: every.map(i => spot(s, i)), payout: every.map(i => payout(s, i)), lock: ask.blocks.map(b => lock(s, b)), soonest: soonest(s),
+  return { s, price: every.map(i => spot(s, i)), payout: every.map(i => payout(s, i)), bare: every.map(i => payout(lend(s, {}), i)), lock: ask.blocks.map(b => lock(s, b)), soonest: soonest(s),
     accounts: ask.addresses.map(account), stakes: ask.stakes.map(x => [...stakes(x)]), sold: every.map(i => proceeds(s, i, ask.sold[i])),
     lure: [0, 1].map(k => every.map(i => s.started[i] === null ? null : lure(under(s, k), i))), feared: ask.blocks.map(b => feared(s, b)), rush: every.map(i => s.started[i] === null ? null : rush(s, i)), stay: every.map(i => payout(s, i, (s.held[i] - s.basket[i]) * .3)),
     ahead: ask.blocks.map(b => every.map(i => ahead(s, i, b))), queue: ask.blocks.map(b => queue(s, b).map(i => s.id[i])),

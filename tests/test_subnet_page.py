@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from radar import payout_rules, subnets
+from radar import facts, payout_rules, subnets
 from radar.deck import network
 
 CAPS = [0.01, 0.2, 0.5, 3]
@@ -108,6 +108,26 @@ class Page(unittest.TestCase):
             self.assertEqual([tuple(r) for r in self.page["fallen"][k]], subnets.fallen(n, month, cap))
         want = [subnets.short_limit_for_last(n, i, month) for i in range(n.count)]
         np.testing.assert_allclose(self.page["lastBy"], [-1 if v == np.inf else v for v in want], rtol=1e-6, atol=1e-9)
+
+    def test_the_submission_numbers_follow_from_the_page(self):
+        plans = [{"days": 25.5, "total": 9000.0}, {"days": 35.0, "total": 17.4}, {"days": 40.0, "total": 17.0}]
+        got, p, s = facts.facts({"record": self.rec, "cost": {"plans": plans}}), self.page, self.page["s"]
+        on = [i for i, v in enumerate(p["rush"]) if v is not None and s["held"][i] > s["basket"][i]]
+        new = [i for i in on if s["born"][i] > s["fresh"]]
+        older, newer = p["lure"]
+        lost = sorted(place - then for _, place, then in p["fallen"][CAPS.index(s["bet"])])
+        self.assertEqual((got["places taken"], got["trading subnets"], got["newer subnets"]), (len(s["id"]), len(on), len(new)))
+        self.assertEqual(got["newer subnets where a rush has no brake"], sum(p["rush"][i] == 1 for i in new))
+        self.assertEqual(got["subnets whose own rush puts them first within a week"], sum(p["feared"][BLOCKS.index(7 * subnets.DAY)]))
+        self.assertEqual(got["older rule: buying late pays in"], sum(older[i] < 1 for i in on))
+        self.assertEqual(got["older rule: a race to sell in"], sum(older[i] > 1 for i in on))
+        self.assertEqual(got["newer rule: a race to sell in"], sum(newer[i] > 1 for i in on))
+        self.assertEqual(got["our rule: neither problem in"], sum(older[i] <= 1 for i in on))
+        self.assertEqual(got["payout over 1% off without the loans in"], sum(v > 0 and abs(b / v - 1) > 0.01 for b, v in zip(p["bare"], p["payout"])))
+        self.assertEqual(got["largest fall by shorts alone"], f"{max(1 - a / b for a, b in zip(p['shorted'][CAPS.index(s['bet'])], p['price']) if b):.1%}")
+        self.assertEqual((got["places lost to shorts, at most"], got["places lost to shorts, middle case"]), (lost[-1], lost[len(lost) // 2]))
+        self.assertEqual(got["could be made the lowest at a limit of 200%"], sum(0 <= v <= 2 for v in p["lastBy"]))
+        self.assertEqual((got["first removal in a rush, TAO"], got["first removal with patience, TAO"], got["days that takes"]), (9000, 17, 35))
 
     def test_a_push_lands_where_python_says(self):
         n, seen = self.net, set()

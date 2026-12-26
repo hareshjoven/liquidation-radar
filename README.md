@@ -139,7 +139,7 @@ Tests (the page tests need Node, and skip themselves if no page has been built):
 python -m unittest discover -s tests
 ```
 
-`python -m radar.deck` rewrites the pitch deck from the same data. [The deck](docs/deck/deck.pdf), [the demo script](docs/DEMO_SCRIPT.md). `node tools/pictures.mjs deck` then retakes its pictures from the same reading and prints the PDF. Without `deck` it retakes the pictures above. `node tools/demo.mjs` records a captioned demo video
+`python -m radar.facts` prints today's main numbers from the saved reading. `python -m radar.deck` rewrites the pitch deck from the same data. [The deck](docs/deck/deck.pdf), [the demo script](docs/DEMO_SCRIPT.md). `node tools/pictures.mjs deck` then retakes its pictures from the same reading and prints the PDF. Without `deck` it retakes the pictures above. `node tools/demo.mjs` records a captioned demo video
 from the page itself (needs Edge or Chrome, and ffmpeg).
 
 ## How it is put together
