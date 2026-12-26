@@ -163,6 +163,8 @@ This is reference arithmetic. It has not been built into the subtensor runtime o
 - **Loans opened late.** The argument covers other people's loans but not a buyer who also opens one. Separately, a short is settled by a slow average price. Where the price stands above that average, a
   short opened just before a removal can pay, whichever payout rule is used. On the reading above that was so in 19 subnets, for 37 TAO in all and 16 in the largest. The lending design
   accepts such a profit. If that changes, charging a short opened in the last week at least what it received would close it.
+- **One short split into many.** Each short is billed as if it alone bought its tokens back, so many small ones owe less than one of the same size. With shorts at their limit of 20% that is at most 0.74% of the pool, at a steady price.
+  Billing all of a subnet's shorts as one and sharing that bill by size would close it. This proposal doesn't change the bills, and the sums are in [the note on the limit](../docs/SHORT_LIMIT.md).
 - **Making a rival's stake look new.** A record only changes when its owner's shares change. If others can add stake to somebody's row, that must not lower `long`, and by the steps above it
   can't: adding never lowers either amount. It can only start a record in which the old stake is all held for long. A gift of a speck can do one thing: alpha that the owner buys
   soon after may then take up to 28 days to count, not 14.

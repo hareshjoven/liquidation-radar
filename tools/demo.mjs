@@ -17,7 +17,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),D=()=>page.contentDocument,W=()
 const ease=t=>t<.5?4*t*t*t:1-(2-2*t)**3/2,tween=(ms,f)=>new Promise(r=>{let a;requestAnimationFrame(function go(t){a??=t;const k=Math.min(1,(t-a)/ms);f(ease(k));k<1?requestAnimationFrame(go):r()})});
 let at=[640,520];
 // Long enough to read aloud: 2.7 words a second, and never under three seconds.
-async function say(s,extra=0){line.style.opacity=0;await sleep(230);line.textContent=s;line.style.opacity=1;await sleep(Math.max(3000,s.split(' ').length/2.7*1000)+extra)}
+const said=[],began=()=>performance.now()/1e3;async function say(s,extra=0){said.push([began(),s]);line.style.opacity=0;await sleep(230);line.textContent=s;line.style.opacity=1;await sleep(Math.max(3000,s.split(' ').length/2.7*1000)+extra)}
 async function show(q,gap=36){line.style.opacity=0;const a=W().scrollY,b=Math.max(0,Math.min(D().documentElement.scrollHeight-W().innerHeight,a+(typeof q=='string'?$(q):q).getBoundingClientRect().top-gap));await tween(900,k=>W().scrollTo({top:a+(b-a)*k,behavior:'instant'}));await sleep(250)}
 async function point(e){e=typeof e=='string'?$(e):e;const r=e.getBoundingClientRect(),b=[(r.left+Math.min(r.width/2,220))*.8,(r.top+r.height/2)*.8],a=at;await tween(650,k=>hand.style.transform='translate('+(a[0]+(b[0]-a[0])*k-5)+'px,'+(a[1]+(b[1]-a[1])*k-3)+'px)');at=b;return e}
 async function press(e){e=await point(e);ring.style.left=at[0]+'px';ring.style.top=at[1]+'px';ring.animate([{opacity:1,transform:'scale(.3)'},{opacity:0,transform:'scale(1.3)'}],450);await sleep(120);e.click();await sleep(300)}
@@ -28,18 +28,16 @@ async function film(){
   const [free,all]=need(text('#places'),/(\\d+) of (\\d+) places are free/),live=/^Live/.test(text('#state'));
   await say('Bittensor has '+all+' places for subnets. '+(all-free)+' are taken. Once they run out, every new subnet pushes an old one out.');
   await point('#who');await say('First in line today is '+text('#who')+'. '+(live?'The browser just read that from the chain itself, through subnet 19.':'This is a saved reading of the chain.'));
-  await press('#play');await say('Now run the chain\\u2019s own formula 60 days ahead, with prices held still. The name changes.');
-  await say('It\\u2019s a what-if: on past removals, it did no better than today\\u2019s order.');
+  await press('#play');await say('Now run the chain\\u2019s own formula 60 days ahead, with prices held still. It\\u2019s a what-if: on the past, it did no better than today\\u2019s order.');
   await show('#one');const who=need(text('#needText'),/make (.+?) first in line/)[0];await point('#need');
   await say('How safe is one subnet? Selling worth '+text('#need')+', held down for '+need(text('#needText'),/held down for (\\d+ days?)/)[0]+', would put '+who+' first in line.');
-  await show('#shove',90);const bar=$('#push'),slide=async(to,ms)=>{const from=+bar.value;await point(bar);await tween(ms,k=>{bar.value=from+(to-from)*k;bar.dispatchEvent(new (W().Event)('input',{bubbles:true}))})};
-  await slide(-1000,1800);await say('Or push it yourself: sell, and it slides towards the exit.');
-  await slide(0,600);
   await show('#mine');await press('#sample');await sleep(500);
   await say('Paste a wallet address to see what it holds near the exit. This one is invented.');
   const iota=[...$('#pick').options].find(o=>/iota/i.test(o.text));$('#pick').value=iota.value;$('#pick').dispatchEvent(new (W().Event)('change',{bubbles:true}));await show('#views');
   await point('#held');await say(text('#held')+' model portfolios on subnet 88 hold iota. Miners on subnet 30 expect its worst fall this month to be about '+need(text('#expect'),/([\\d.]+ ?%)/)[0]+'.');
-  if($('#buyers')){await show('#buyers');await point('#buy51');await say('Do customers pay for the work? On subnet 51 they were billed '+text('#buy51')+' of what its new tokens are worth.');}
+  if(!$('#limitBox').hidden){await show('#limitBox',20);const cap=$('#limit'),today=+cap.value,set=v=>{cap.value=v;cap.dispatchEvent(new (W().Event)('input',{bubbles:true}))};const r=cap.getBoundingClientRect(),knob=v=>[(r.left+13+(r.width-26)*v/cap.max)*.8,(r.top+r.height/2)*.8],put=b=>{at=b;hand.style.transform='translate('+(b[0]-5)+'px,'+(b[1]-3)+'px)'};set(0);{const a=at,b=knob(0);await tween(650,k=>put([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]))}
+    await tween(2200,k=>{const v=Math.round(today*k);if(v!=cap.value)set(v);put(knob(v))});
+    await say('Since 15 December anyone can short a subnet. We proved how far shorts alone can push at today\\u2019s cap: at most '+need(text('#limitText'),/more than ([\\d.]+%) lower/)[0]+' off the price, and '+need(text('#limitTitle'),/up to (\\d+) place/)[0]+' places in line.')}
   await show('#run',20);await say('If a removal were certain, should holders sell first or wait for the payout? '+text('#runTitle')+'.');
   const crowd=$('#crowd');crowd.scrollIntoView({block:'center',behavior:'smooth'});await sleep(600);await point(crowd);await tween(2600,k=>{crowd.value=99*k;crowd.dispatchEvent(new (W().Event)('input',{bubbles:true}))});
   await say(text('#runSay')+'');
@@ -90,13 +88,14 @@ try {
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
   await run(`await new Promise(r=>setTimeout(r,9000));await document.fonts.ready`);
   await send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080 });
-  const start = Date.now() / 1e3; await run('await film()'); const end = Date.now() / 1e3;
-  await send('Page.stopScreencast');
+  const start = Date.now() / 1e3; const said = await run('const a=began();await film();return said.map(([t,s])=>[t-a,s])'); const end = Date.now() / 1e3;
+  await send('Page.stopScreencast'); for (const [t, s] of said) console.log(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}  ${s}`);
   const list = frames.map(([file, at], i) => `file '${file.replaceAll('\\', '/')}'\nduration ${Math.max(0.001, (frames[i + 1]?.[1] ?? end) - Math.max(at, i ? 0 : start)).toFixed(4)}`).join('\n');
   fs.writeFileSync(path.join(temp, 'list.txt'), `${list}\nfile '${frames.at(-1)[0].replaceAll('\\', '/')}'\n`);
   const made = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(temp, 'list.txt'), '-vf', 'fps=30,scale=1920:1080:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-threads', '4', '-preset', 'medium', '-crf', '21', '-movflags', '+faststart', out], { stdio: 'inherit' });
   if (made.status) throw Error('ffmpeg failed');
-  console.log(`${out}: ${(end - start).toFixed(0)} seconds, ${frames.length} frames captured, ${(fs.statSync(out).size / 1e6).toFixed(1)} MB`);
+  const long = +spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]).stdout; if (!(long < 178)) throw Error(`${long} seconds: too long, the limit is three minutes`);
+  console.log(`${out}: ${long.toFixed(0)} seconds, ${frames.length} frames captured, ${(fs.statSync(out).size / 1e6).toFixed(1)} MB`);
 } catch (e) { failed = e; }
 edge.kill(); server.close(); socket.close();
 await new Promise(r => setTimeout(r, 800)); try { fs.rmSync(temp, { recursive: true, force: true }); } catch {}
