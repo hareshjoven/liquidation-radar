@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from radar import lending, payout_rules, subnets
+from radar.subnets_page import history
 
 HERE, OUT = Path(__file__).parent, Path("docs/deck/deck.html")
 DAY = subnets.DAY
@@ -108,7 +109,7 @@ def slides() -> list[str]:
     free, low = net.limit - net.count, min(p["total"] for p in plans)
     cheap = next(p for p in plans if p["total"] <= low * 1.05)
     past, managers = page["past"], feeds["managers"]
-    paid = json.loads(Path("data/subnets/payouts.json").read_text())["summary"]["second"]
+    paid = history()["payout"]
     held = sum(str(net.netuid[i]) in managers["hold"] or int(net.netuid[i]) in managers["hold"] for i in order[:12])
     right_, of_, stayed_ = re.search(r"then read (\d+) .*?: in (\d+) .*?only (\d+)%", page["stopped"]["text"]).group(2, 1, 3)
     shot = lambda name, text: f'<img class="shot" src="{name}.jpg" alt="{text}">'

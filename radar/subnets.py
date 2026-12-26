@@ -231,7 +231,8 @@ def payout(net: Network, sold: float | np.ndarray = 0.0) -> np.ndarray:
         took, locked = np.array(owed).T
         rest = lambda x: np.append(x[::-1].cumsum()[::-1], 0)  # over the longs that are left when the riskiest have dropped out
         each = (pot[..., i, None] + rest(took)) / np.maximum(shares[..., i, None] + rest(locked), 1e-300)
-        fine = np.concatenate([each[..., :-1] * locked >= took, np.ones_like(each[..., :1], bool)], -1).argmax(-1)
+        with np.errstate(over="ignore"):  # where nobody holds any, and that answer is dropped below
+            fine = np.concatenate([each[..., :-1] * locked >= took, np.ones_like(each[..., :1], bool)], -1).argmax(-1)
         paid[..., i] = np.where(paid[..., i] > 0, np.take_along_axis(each, fine[..., None], -1)[..., 0], 0)
     return paid
 

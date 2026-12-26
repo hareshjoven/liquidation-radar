@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import subnets_page
 from .rpc import ROOT
 
 HERE = Path(__file__).resolve().parent.parent
@@ -46,6 +47,7 @@ def main():
     (OUT / "subnets").mkdir(exist_ok=True)
     for name, saved in PAST.items():
         shutil.copyfile(ROOT / "data" / "subnets" / saved, OUT / "subnets" / name)
+    (OUT / "subnets" / "page.json").write_text(json.dumps(subnets_page.ours(), ensure_ascii=False, separators=(",", ":")), encoding="utf8", newline="\n")
     (OUT / "distance").mkdir(exist_ok=True)
     past = ROOT / "data" / "distance"
     rows = [json.loads(p.read_text()) for p in (past / "rows").glob("*.json")]

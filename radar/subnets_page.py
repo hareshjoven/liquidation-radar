@@ -19,6 +19,7 @@ from radar.substrate import URLS, Chain, twox
 HERE = Path(__file__).parent
 ROOT = Path("data/subnets")
 OUT = Path("dashboard/subnets.html")
+KEPT = Path("evidence/subnets/page.json")
 TOP = 160
 P = subnets.PALLET
 MAPS = {"added": "NetworksAdded", "tao": "SubnetTAO", "alpha": "SubnetAlphaIn", "held": "TotalAlphaStaked", "basket": "SubnetBasketLiveAlpha", "protocol": "SubnetProtocolAlpha", "slow": "SubnetMovingPrice",
@@ -131,6 +132,20 @@ def sealed(count: int = 6) -> dict | None:
                       "lock": pack(p["time"]), "nonce": pack(p["nonce"]), "text": pack(p["text"])} for p in chosen]}
 
 
+def ours() -> dict:
+    """What the page says about the past, from our own files. Each part is None where they are missing."""
+    lock, paid_file = ROOT / "lock.json", ROOT / "payouts.json"
+    return {"past": past(), "paid": paid(), "stopped": stopped(), "sealed": sealed(),
+            "checked": {k: v for k, v in json.loads(lock.read_text()).items() if k in ("checked", "tried", "unknown")} if lock.exists() else None,
+            "payout": json.loads(paid_file.read_text())["summary"]["second"] if paid_file.exists() else None}
+
+
+def history() -> dict:
+    """The same with the gaps filled from evidence/, so that a page built from a clone says all that ours does."""
+    kept = json.loads(KEPT.read_text(encoding="utf8")) if KEPT.exists() else {}
+    return {k: v or kept.get(k) for k, v in ours().items()}
+
+
 def build(saved: bool = False) -> None:
     path = ROOT / "record.json"
     if saved:
@@ -146,14 +161,14 @@ def build(saved: bool = False) -> None:
         data = {"record": record(net), "keys": k, "top": TOP, "urls": [miners.SUBNET_RPC, *URLS],
                 "cost": {"block": net.block, "count": free + 1, "plans": [{"days": float(d), "total": round(p[0], 1), "when": p[1]} for d, p in zip(days, plans) if p]}}
         data["feeds"] = subnet_feeds.read(net.block)
+        ROOT.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data))
         (ROOT / "raw.json").write_text(json.dumps({"block": net.block, "changes": raw(chain, k), "loans": lending.raw(chain)}))
-    checked = ROOT / "lock.json"
-    if checked.exists():
-        data["cost"] |= {k: v for k, v in json.loads(checked.read_text()).items() if k in ("checked", "tried", "unknown")}
+    told = history()
+    data["cost"] |= told["checked"] or {}
     page = (HERE / "subnets.html").read_text(encoding="utf8")
     style = re.search(r"<style>(.*?)</style>", (HERE / "dashboard.html").read_text(encoding="utf8"), re.S)[1]
-    text = json.dumps(data | {"past": past(), "paid": paid(), "stopped": stopped(), "sealed": sealed(), "beacon": miners.DRAND, "risk": subnet_feeds.RISK}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    text = json.dumps(data | {k: told[k] for k in ("past", "paid", "stopped", "sealed")} | {"beacon": miners.DRAND, "risk": subnet_feeds.RISK}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     r = data["record"]
     old = [i for i, b in enumerate(r["born"]) if r["block"] >= b + r["immunity"]]
     who = r["name"][min(old, key=lambda i: (r["slow"][i], r["born"][i], r["id"][i]))] if old else "Nobody"

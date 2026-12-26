@@ -3,8 +3,9 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from radar import evidence
+from radar import evidence, miners, subnets_page
 
 RULES = {"PREREGISTRATION.md": "dab59d02477ac44a034711aa2ab68297b23da9f892941e908bcf92684be31865",
          "RACE_TEST.md": "5f8b70674702acef23adfc560440dd5122b647d193ba263adc7607f4681abc6b",
@@ -21,6 +22,13 @@ class Evidence(unittest.TestCase):
     def test_rules_are_unchanged(self):
         for name, want in RULES.items():
             self.assertEqual(evidence.sha((evidence.HERE / "docs" / name).read_bytes()), want, name)
+
+    def test_a_clone_without_our_files_still_tells_the_whole_past(self):
+        with tempfile.TemporaryDirectory() as empty, mock.patch.object(subnets_page, "ROOT", Path(empty)), mock.patch.object(miners, "HOME", Path(empty)):
+            told = subnets_page.history()
+        self.assertEqual((told["past"]["right"], told["past"]["total"]), (68, 68))
+        self.assertEqual((told["payout"]["ahead"]["right"], told["payout"]["removals"]), (58, 61))
+        self.assertTrue(told["stopped"]["good"] and told["paid"]["dots"] and told["sealed"]["list"] and told["checked"]["tried"])
 
     def test_past_subnet_checks_say_what_the_readme_says(self):
         load = lambda name: json.loads((evidence.OUT / "subnets" / name).read_text())
