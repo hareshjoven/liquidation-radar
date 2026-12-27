@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><title>Pitch video</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=block"><style>
+*{box-sizing:border-box}body{margin:0;width:1280px;height:720px;overflow:hidden;background:#071233;color:#fff;font-family:Archivo,Arial,sans-serif}
+section{position:absolute;left:0;top:0;width:1280px;height:608px;background:#152f82;padding:56px 72px;opacity:0;transition:opacity .4s;overflow:hidden}section.on{opacity:1;z-index:1}section.deep{background:#0f2468}
+#say{position:absolute;left:0;right:0;top:608px;height:112px;z-index:3;background:#071233;display:flex;align-items:center;padding:0 72px;font-size:29px;line-height:1.25;font-weight:600;letter-spacing:-.01em}#say span{transition:opacity .22s;text-wrap:balance}
+h1{font-size:88px;line-height:1;font-stretch:72%;margin:0;letter-spacing:-.01em}h2{font-size:56px;line-height:1.05;font-stretch:80%;margin:0 0 28px}h3{font-size:38px;font-stretch:80%;margin:0 0 10px}
+p{font-size:27px;line-height:1.4;margin:0}small{position:absolute;left:72px;bottom:26px;font-size:20px;color:#bccaf4}
+.big{font-size:200px;line-height:.9;font-weight:700;font-stretch:70%;letter-spacing:-.015em;color:#ffd130;font-variant-numeric:tabular-nums}
+.pair{display:grid;grid-template-columns:auto 1fr;gap:56px;align-items:center;height:100%}
+#grid{display:grid;grid-template-columns:repeat(20,1fr);gap:12px}#grid i{aspect-ratio:1;border-radius:7px;background:#8fb0ff}#grid i.free{background:none;box-shadow:inset 0 0 0 3px #ffd130}
+.dots{display:grid;gap:13px}.dots i{aspect-ratio:1;border-radius:50%;background:#8fb0ff;transition:background .3s}.dots i.hot{background:#ffd130}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:48px;margin-top:64px}.cols h3{font-size:48px}.cols p{font-size:33px;line-height:1.3}.cols>div{border-top:4px solid #8fb0ff;padding-top:22px}.cols .key{border-color:#ffd130}.price{font-size:92px;font-weight:700;font-stretch:72%;line-height:1.1}.price em{font-style:normal;font-size:27px;font-stretch:100%;font-weight:400;color:#bccaf4}
+.step{opacity:0;transform:translateY(14px);transition:opacity .4s,transform .4s}.step.in{opacity:1;transform:none}
+iframe{width:1600px;height:760px;border:0;transform:scale(.8);transform-origin:0 0;position:absolute;left:0;top:0}#shop{padding:0}
+</style>
+<section id="open" class="deep"><div style="display:flex;height:100%;flex-direction:column;justify-content:center"><p style="font-weight:600">Liquidation Radar for Bittensor</p><h1 style="font-size:132px;margin-top:14px">Which subnet<br>falls next?</h1></div></section>
+<section id="seats"><h2 id="seatsTitle"></h2><div id="grid"></div></section>
+<section id="paid" class="deep"><div class="pair"><div style="width:430px"><div class="big" id="less"></div><p style="margin-top:18px" id="lessText"></p></div><div class="dots" id="tokens" style="grid-template-columns:repeat(14,1fr)"></div></div><small class="when"></small></section>
+<section id="shop"><iframe src="/subnets.html" id="page"></iframe></section>
+<section id="proof" class="deep"><div class="pair"><div style="width:430px"><div class="big" id="right"></div><p style="margin-top:18px">past removals named by the rule, asked one block before each</p></div><div class="dots" id="named" style="grid-template-columns:repeat(12,1fr)"></div></div></section>
+<section id="rivals"><h2>What we add</h2><div class="cols"><div class="step key"><h3>The margin</h3><p>How much selling, held for how many days, would put a subnet first.</p></div><div class="step key"><h3>Later dates</h3><p>Who is first on each of the next 60 days, if prices hold.</p></div><div class="step key"><h3>The record</h3><p>How our rules did on past removals, misses included.</p></div></div><small>Compared with TAO.app, SubnetAIQ, SubnetPulse and SubnetScope, read on 25 and 27 December 2026.</small></section>
+<section id="market" class="deep"><div class="pair"><div style="width:560px"><div class="big" id="kept"></div><p style="margin-top:18px">of tokens held in the 20 subnets nearest the exit, at market prices</p></div><div class="step"><div class="big" id="weak"></div><p style="margin-top:18px">subnets that a week of selling under $100,000 would put first, if nobody bought</p></div></div><small class="when"></small></section>
+<section id="earn"><h2>What we would charge</h2><div class="cols"><div class="step"><h3>Everyone</h3><div class="price">Free</div><p>The pages, live cards, news feeds and code</p></div><div class="step key"><h3>Subnet team</h3><div class="price">$49 <em>a month</em></div><p>A message when your margin gets thin</p></div><div class="step key"><h3>Fund</h3><div class="price">$199 <em>a month</em></div><p>The same for every subnet you hold</p></div></div><small>Guesses to test. Nothing is for sale yet.</small></section>
+<section id="next" class="deep"><h2>What comes next</h2><div class="cols"><div class="step"><h3>January</h3><p>Write to the 20 teams nearest the exit, each with a link to its own margin.</p></div><div class="step"><h3>By March</h3><p>10 live cards on subnets' own sites, and 5 teams on free alerts.</p></div><div class="step key"><h3>From April</h3><p>Charge, if at least 3 teams say they would pay.</p></div></div></section>
+<section id="end"><div style="display:flex;height:100%;flex-direction:column;justify-content:center"><h1>Liquidation Radar</h1><p style="margin-top:22px;font-size:34px;color:#ffd130">hareshjoven.github.io/liquidation-radar/subnets.html</p><p style="margin-top:8px;font-size:34px">github.com/hareshjoven/liquidation-radar</p></div></section>
+<div id="say"><span></span></div>
+<script>
+const $=q=>document.querySelector(q),all=q=>[...document.querySelectorAll(q)],line=$('#say span'),sleep=ms=>new Promise(r=>setTimeout(r,ms)),began=()=>performance.now()/1e3,said=[];
+const page=$('#page'),P=q=>page.contentDocument.querySelector(q),text=q=>P(q).textContent.replace(/\s+/g,' ').trim(),need=(s,re)=>{const m=s.match(re);if(!m)throw Error('caption number missing: '+re+' in '+s);return m.slice(1)};
+async function say(s,extra=0){said.push([began(),s]);line.style.opacity=0;await sleep(230);line.textContent=s;line.style.opacity=1;await sleep(Math.max(3000,s.split(' ').length/2.7*1000)+extra)}
+async function turn(id){line.style.opacity=0;all('section').forEach(s=>s.classList.toggle('on',s.id===id));await sleep(450)}
+const steps=async(id,gap)=>{for(const e of all('#'+id+' .step')){e.classList.add('in');await sleep(gap)}};
+const heat=async(id,n)=>{const d=all('#'+id+' i');for(let k=0;k<n;k++){d[k].classList.add('hot');if(k%3==2)await sleep(33)}};
+let F;const fact=k=>{if(!(k in F))throw Error('no fact called '+k);return F[k]},number=k=>+fact(k).replace(/,/g,'');
+async function ready(){
+  F=await(await fetch('/facts')).json();const limit=number('places'),full=number('places taken'),trading=number('trading subnets');
+  $('#grid').innerHTML=Array.from({length:limit},(_,k)=>`<i${k<full?'':' class="free"'}></i>`).join('');$('#seatsTitle').textContent=`${limit} places. ${full} taken.`;
+  $('#tokens').innerHTML='<i></i>'.repeat(trading);$('#less').textContent=fact('payout below the market price in');$('#lessText').textContent=`of ${trading} trading subnets would pay holders less than the market price`;
+  const [right,tried]=need(text('#pastTitle'),/(\d+) out of (\d+)/);$('#named').innerHTML='<i></i>'.repeat(+tried);$('#right').textContent=right;$('#right').dataset.of=tried;
+  $('#kept').textContent='$'+(number('held in the 20 subnets nearest the exit, $')/1e6).toFixed(1)+'M';$('#weak').textContent=fact('a week of selling under $100,000 puts first');
+  all('.when').forEach(e=>e.textContent='Bittensor on '+fact('read on (UTC)').replace(/ \d+:\d+$/,'')+'.');
+  const shown=need(text('#places'),/(\d+) of (\d+) places are free/);if(+shown[1]!==limit)throw Error('the page and the facts disagree on the number of places');
+}
+async function film(){
+  const limit=number('places'),full=number('places taken');
+  await turn('open');await say('Bittensor runs on subnets. Each has its own token, and the weakest can be removed.');
+  await turn('seats');await say(`There are ${limit} places, and ${full} are taken.`);
+  const seats=all('#grid i');for(const s of seats.slice(full)){s.classList.remove('free');await sleep(45)}$('#seatsTitle').textContent=`${limit} places. All taken.`;
+  const out=seats[27];say('Once they are full, each new subnet pushes out the one with the lowest slow-moving price.');await sleep(1700);
+  out.style.background='#ffd130';await sleep(700);await out.animate([{transform:'none',opacity:1},{transform:'translateY(120px) rotate(24deg)',opacity:0}],{duration:700,easing:'ease-in',fill:'forwards'}).finished;
+  out.getAnimations().forEach(a=>a.cancel());out.style.background='#fff';await out.animate([{transform:'scale(0)'},{transform:'scale(1.15)',offset:.7},{transform:'none'}],{duration:500}).finished;await sleep(2600);
+  await turn('paid');heat('tokens',number('payout below the market price in'));await say('Its token stops trading, and its holders are paid from its pool. Often that is less than the market price.');
+  await turn('shop');const live=/^Live/.test(text('#state'));P('#play').click();
+  await say('Liquidation Radar shows it coming. '+(live?'Your browser reads the chain itself':'It starts from a saved reading of the chain')+', with no account and no wallet to connect.');
+  const w=page.contentWindow,to=P('#one').getBoundingClientRect().top+w.scrollY-30;line.style.opacity=0;const a=w.scrollY;await new Promise(r=>{let t0;requestAnimationFrame(function go(t){t0??=t;const k=Math.min(1,(t-t0)/900),e=k<.5?4*k**3:1-(2-2*k)**3/2;w.scrollTo({top:a+(to-a)*e,behavior:'instant'});k<1?requestAnimationFrame(go):r()})});
+  await say(`It says how safe each subnet is. Here, ${text('#need')} of selling, held down for ${need(text('#needText'),/held down for (\d+ days?)/)[0]}, would put ${need(text('#needText'),/make (.+?) first in line/)[0]} first.`);
+  await turn('proof');heat('named',+$('#right').textContent);await say(`We checked the rule on ${$('#right').dataset.of} past removals. Weeks ahead is harder: there we do no better than today\u2019s order, and we say so.`);
+  await turn('rivals');steps('rivals',1100);await say('Other tools already list who is at risk. We looked at four, and found none of these three things in them.',600);
+  await turn('market');setTimeout(()=>$('#market .step').classList.add('in'),2600);await say('Real money sits near the exit. Subnet teams come first: they are few, easy to find, and have the most to lose.',800);
+  await turn('earn');steps('earn',900);await say('The page stays free. Teams and funds would pay for alerts about their own subnets.',1200);
+  await turn('next');steps('next',1100);await say('It has no users yet. We start with the 20 teams nearest the exit, and charge only if they want it.',1200);
+  await turn('end');await say('The page and the code are public. Look up any subnet now.',1200);
+}
+</script>

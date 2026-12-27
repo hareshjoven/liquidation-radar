@@ -1,9 +1,11 @@
 // Records the captioned demo video from the real pages: node tools/demo.mjs [out.mp4]
+// With `pitch` it records the pitch video instead, from tools/pitch.html and the numbers of `python -m radar.facts`: node tools/demo.mjs pitch [out.mp4]
 // Needs Node 22, ffmpeg and Edge or Chrome (set BROWSER to its path). Every number in a caption is read off the page while recording.
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process';
-const root = path.resolve(import.meta.dirname, '..'), out = path.resolve(process.argv[2] || path.join(root, 'data/preview/demo.mp4'));
+const root = path.resolve(import.meta.dirname, '..'), pitch = process.argv[2] === 'pitch', out = path.resolve(process.argv[pitch ? 3 : 2] || path.join(root, `data/preview/${pitch ? 'pitch' : 'demo'}.mp4`));
 const browser = process.env.BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const stage = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap"><style>
+const facts = pitch && Object.fromEntries(spawnSync('python', ['-m', 'radar.facts'], { cwd: root, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }).stdout.trim().split(/\r?\n/).map(l => l.split(/ {2,}|(?<=^.{55}) /)));
+const stage = pitch ? fs.readFileSync(path.join(root, 'tools/pitch.html')) : `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap"><style>
 *{box-sizing:border-box}body{margin:0;width:1280px;height:720px;overflow:hidden;background:#071233;color:#fff;font-family:Archivo,Arial,sans-serif}
 iframe{transition:opacity .35s;position:absolute;left:0;top:0;width:1600px;height:760px;border:0;transform:scale(.8);transform-origin:0 0}
 #say{position:absolute;left:0;right:0;top:608px;height:112px;background:#071233;display:flex;align-items:center;padding:0 48px;font-size:29px;line-height:1.25;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
@@ -61,7 +63,7 @@ async function film(){
 const kinds = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.js': 'text/javascript' };
 const server = http.createServer((q, r) => {
   const name = path.basename(q.url.split('?')[0]);
-  const body = q.url == '/' ? stage : fs.existsSync(path.join(root, 'dashboard', name)) && name && fs.readFileSync(path.join(root, 'dashboard', name));
+  const body = q.url == '/' ? stage : q.url == '/facts' ? facts && JSON.stringify(facts) : fs.existsSync(path.join(root, 'dashboard', name)) && name && fs.readFileSync(path.join(root, 'dashboard', name));
   r.writeHead(body ? 200 : 404, { 'content-type': kinds[path.extname(name)] || kinds['.html'] }); r.end(body || '');
 }).listen(0, '127.0.0.1');
 await new Promise(r => server.on('listening', r));
@@ -86,7 +88,7 @@ try {
   await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1.5, mobile: false });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
-  await run(`await new Promise(r=>setTimeout(r,9000));await document.fonts.ready`);
+  await run(`await new Promise(r=>setTimeout(r,9000));await document.fonts.ready;if(window.ready)await ready()`);
   await send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080 });
   const start = Date.now() / 1e3; const said = await run('const a=began();await film();return said.map(([t,s])=>[t-a,s])'); const end = Date.now() / 1e3;
   await send('Page.stopScreencast'); for (const [t, s] of said) console.log(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}  ${s}`);

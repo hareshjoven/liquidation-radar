@@ -86,6 +86,7 @@ python -m radar.dashboard
 | `python -m radar.deck` | Rewrites the pitch deck from the same data |
 | `node tools/pictures.mjs` | Retakes the pictures. Add `deck` for the deck's pictures and its PDF |
 | `node tools/demo.mjs` | Records the captioned demo video. Needs Edge or Chrome, and ffmpeg. [Script](DEMO_SCRIPT.md) |
+| `node tools/demo.mjs pitch` | Records the pitch video, with its numbers taken from `radar.facts` |
 
 ## The code
 
