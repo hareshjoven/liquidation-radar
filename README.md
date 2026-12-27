@@ -32,10 +32,10 @@ Other tools list the subnets most at risk today. This page adds what we could no
   to sell. We [proved](docs/PAYOUT_RULES.md) that no rule which looks only at the pool can avoid both, and give one that undoes
   the last two weeks' buying first and does better than both. It is written up as a [draft proposal](proposal/BIT-draft.md). Switch between the three on the page and watch every subnet cross the line.
 
-  ![Each trading subnet as a dot under the three payout rules. Under the older rule every dot rewards late buying or a race to sell, under the newer rule all of them race, and under ours 45 do neither](docs/pictures/rules.webp)
+  ![Each trading subnet as a dot under the three payout rules. Under the older rule every dot rewards late buying or a race to sell, under the newer rule all of them race, and under ours 45 did neither on 25 December 2026](docs/pictures/rules.webp)
 
 - **Who has borrowed against each subnet.** Since December 2026 Bittensor has shorts and longs of its own. The page shows them as a share of each pool and settles them before
-  it works out a payout, as the chain does. Leaving them out gives a payout that is more than 1% off in 38 of today's subnets.
+  it works out a payout, as the chain does. Leaving them out gives a payout that was more than 1% off in 32 of the 139 trading subnets on 26 December 2026.
 - **How far shorts can push a subnet.** The chain caps what all shorts on a subnet may take from its pool: 1% on 15 December 2026, 20% six days later. We [proved](docs/SHORT_LIMIT.md) that
   at a cap `s` shorts alone can never bring a price below `1/(1+s)` of where it was, however many there are. Today that costs a subnet at most 15 places in line. Drag the cap on the page to see
   what the next step would do before anybody takes it.
@@ -49,7 +49,7 @@ Other tools list the subnets most at risk today. This page adds what we could no
 
 **Look up a wallet.** Paste an address and the page shows which of its holdings are near the exit, what selling them would bring now, and what a
 removal would pay instead. An address is public, so there is nothing to connect or sign. Your browser sends it to the chain's public endpoint and
-nowhere else. We checked the chain's stake list against its raw storage on one account with four stakes, and it matched to within one part in a billion.
+nowhere else. We checked the chain's stake list against its raw storage on one account with four stakes, and it matched to within one part in a billion (25 December 2026).
 
 Every subnet has its own link: add its number to the address, as in `subnets.html#64`.
 
