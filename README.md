@@ -2,6 +2,8 @@
 
 **Which Bittensor subnet will be removed next, how safe is yours, and what would its holders be paid?**
 
+**[Open the live page](https://hareshjoven.github.io/liquidation-radar/subnets.html)**, no account or wallet needed.
+
 ![The Bittensor page: every subnet as a dot by its slow price, with the first in line named](docs/pictures/subnets.webp)
 
 Bittensor has 160 places for subnets, and 144 were taken on 26 December 2026. Once they are full, each new subnet pushes out the one with the lowest
@@ -21,7 +23,7 @@ An entry for the 2026 Bittensor Global Hackathon, Track 3. [Pitch deck](docs/dec
 - **You trade.** See the open loans on each subnet, how far shorts could push it, and whether a rush for the exit would stop by itself.
 - **You work on Bittensor.** Compare the two payout rules the chain has used with a third one we propose.
 
-Every subnet has its own link, such as `subnets.html#64`.
+Every subnet has its own link, such as [subnets.html#64](https://hareshjoven.github.io/liquidation-radar/subnets.html#64).
 
 ## What is new here
 
