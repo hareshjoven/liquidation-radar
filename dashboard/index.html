@@ -229,7 +229,7 @@ function tell(){
     put(big,Math.abs(mean)>5e-5?sg(mean):'0%');put(small,js.length===1?'$'+num(Math.round(B.price[js[0]]*(1+mean))):one?'all four':'on average')}
   const{debt,count}=past(shown),far=size(shown),done=debt>=goal,b=best();
   put($('sum'),usd(debt));$('meter').style.transform=`scaleX(${Math.min(1,debt/goalAt)})`;
-  put($('verdict'),!far?`Drag a price, or ${touch?'tap':'click'} a dot to aim at it. Big dots are big loans.`:done?`Broken, by a crash <b>${far.toFixed(1)} times</b> a typical day. ${far<=b.distance*1.02?b.distance<b.floor*1.0001?'Proven: nothing gentler can do it.':'We know of nothing gentler.':`Our best is <b>${b.distance.toFixed(1)}</b>. Can you get closer?`}`:`${many(count,'borrower')} past the limit. You need <b>${usd(goal-debt)}</b> more.`);
+  put($('verdict'),!far?`Drag a price, or ${touch?'tap':'click'} a dot to aim at it. Big dots are big loans.`:done?`Broken, by a crash <b>${far.toFixed(1)} times</b> a typical day. ${far<=b.distance*1.02?b.distance<b.floor*1.0001?'Proven: not even one 0.01% smaller can do it.':'We know of nothing gentler.':`Our best is <b>${b.distance.toFixed(1)}</b>. Can you get closer?`}`:`${many(count,'borrower')} past the limit. You need <b>${usd(goal-debt)}</b> more.`);
   return done}
 function play(){const far=size(move),o=far?often(move):0;
   put($('rare'),(note?note+' ':'')+(far?`${past(move).debt>=goal?'':`This crash is ${far.toFixed(1)} times a typical day. `}${o?`${pct(o).replace('<','&lt;')} of the past year's 24-hour windows went this far in this direction.`:'No 24-hour window in the past year went this far in this direction.'}`:'The dots are real borrowers on Ethereum. The centre is where their loans can be force-sold.'));

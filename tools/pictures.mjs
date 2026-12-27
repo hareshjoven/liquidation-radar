@@ -8,9 +8,6 @@ const from = (what, more) => `const e=document.querySelector('${what}');e.scroll
 const shots = deck ? {
   queue: ['subnets.html?saved', 1280, 760, `await sleep(3000);return [0,0,1280,760]`],
   margin: ['subnets.html?saved', 1280, 760, `await sleep(1500);const p=document.getElementById('pick');choose(queue(S,0)[1]);await sleep(1500);` + from('#one h2')],
-  push: ['subnets.html?saved', 900, 760, `await sleep(1500);choose(queue(S,0)[0]);const p=document.getElementById('push'),said=document.getElementById('shoveSay');document.getElementById('shove').scrollIntoView();await sleep(1200);
-    for(let v=5;v<=1000&&!said.textContent.includes(' moves ');v+=5){p.value=v;p.dispatchEvent(new Event('input',{bubbles:true}))}await sleep(900);
-    const a=document.getElementById('shove').getBoundingClientRect(),b=document.getElementById('own').getBoundingClientRect();return [0,Math.round(a.top+scrollY)-28,900,Math.round(b.bottom-a.top)+44]`],
   sealed: ['subnets.html?saved', 1280, 760, `await sleep(1500);document.getElementById('seals').scrollIntoView();await sleep(1200);for(const b of [...document.querySelectorAll('#seals button')].filter(b=>b.textContent==='Open it').slice(0,3)){b.click();for(let k=0;k<80&&b.isConnected;k++)await sleep(200)}
     if(document.querySelectorAll('#seals .open').length!==3)throw Error('three forecasts should have opened');` + from('#seals')],
   ethereum: ['index.html', 1280, 760, `await sleep(5000);[...document.querySelectorAll('button')].find(b=>b.textContent==='Our best').click();await sleep(3500);return [0,0,1280,760]`],

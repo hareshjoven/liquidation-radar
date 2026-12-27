@@ -127,6 +127,11 @@ class Page(unittest.TestCase):
         self.assertEqual(got["largest fall by shorts alone"], f"{max(1 - a / b for a, b in zip(p['shorted'][CAPS.index(s['bet'])], p['price']) if b):.1%}")
         self.assertEqual((got["places lost to shorts, at most"], got["places lost to shorts, middle case"]), (lost[-1], lost[len(lost) // 2]))
         self.assertEqual(got["could be made the lowest at a limit of 200%"], sum(0 <= v <= 2 for v in p["lastBy"]))
+        self.assertEqual(got["payout below the market price in"], sum(p["payout"][i] < p["price"][i] for i in on))
+        line = sorted((i for i in range(len(s["id"])) if s["block"] >= s["born"][i] + s["immunity"]), key=lambda i: (s["slow"][i], s["born"][i]))
+        self.assertAlmostEqual(got["held in the 20 subnets nearest the exit, $"], sum((s["held"][i] - s["basket"][i]) * p["price"][i] for i in line[:20]) * s["dollar"], delta=1)
+        week = p["needed"][BLOCKS.index(7 * subnets.DAY)]
+        self.assertEqual(got["a week of selling under $100,000 puts first"], sum(0 <= week[i] * s["dollar"] < 1e5 for i in line[1:]))
         self.assertEqual((got["first removal in a rush, TAO"], got["first removal with patience, TAO"], got["days that takes"]), (9000, 17, 35))
 
     def test_a_push_lands_where_python_says(self):

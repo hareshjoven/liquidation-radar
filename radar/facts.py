@@ -19,6 +19,8 @@ def facts(saved: dict) -> dict:
     bare, true = subnets.payout(lending.attach(net, {})), subnets.payout(net)
     off = [i for i, n in enumerate(net.netuid.tolist()) if n in net.loans and true[i] and abs(bare[i] / true[i] - 1) > 0.01]
     lost = [place - then for _, place, then in subnets.fallen(net, MONTH)]
+    near, kept = subnets.queue(net)[:20], (net.held - net.basket) * net.price * net.dollar
+    margin = [float(subnets.needed(net, i, 7 * subnets.DAY)[2]) * net.dollar for i in subnets.queue(net)[1:]]
     cheap = next(p for p in plans if p["total"] <= 1.05 * min(q["total"] for q in plans))
     return {
         "Bittensor block": net.block,
@@ -42,6 +44,10 @@ def facts(saved: dict) -> dict:
         "first removal in a rush, TAO": round(plans[0]["total"]),
         "first removal with patience, TAO": round(cheap["total"]),
         "days that takes": round(cheap["days"]),
+        "payout below the market price in": int((true < net.price)[~np.isnan(net.started) & (net.held > net.basket)].sum()),
+        "held in the 20 subnets nearest the exit, $": round(float(kept[near].sum())),
+        "a week of selling under $100,000 puts first": sum(m < 1e5 for m in margin),
+        "days a newcomer is protected": round(net.immunity / subnets.DAY),
     }
 
 
